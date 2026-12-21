@@ -55,6 +55,10 @@ The last column is the phase that holding a command constant over one period cos
 
 The ratios of 16.4 and 16.2 show genuine fourth order. Renormalising the quaternion after each step does not degrade it, because the projection error per step is of higher order than the RK4 error. This is the check entry 02 promised. The same check must be repeated on MuJoCo's own integrator in Phase 2, because MuJoCo, not this reference code, will be the plant.
 
+**The simulator's timing chain is not this reference.** The errors above are those of the full 17-state RK4 step (`step` in [src/plant.py](../src/plant.py)). The simulator, MuJoCo included, runs the timing chain defined below (`step_interface`): it updates the lag exactly, then holds the updated thrust over the whole plant step. The body therefore receives the end-of-step thrust slightly early, and the chain differs from the reference at **first** order in $h$. At $h = 1$ ms, an open-loop rollout with an uneven command gives a position gap of 0.24 mm after 0.5 s, and halving $h$ halves it. This gap contributes to the noise floor; it is not a mismatch effect.
+
+It is the same size as the 0.2 mm last-second error that entry 07 records at zero mismatch, but it is not the cause of it. That number is what remains of the settling 3 s after a closed-loop step. It is 0.21 mm with either stepper and falls below 0.01 mm one second later, because at a set-point the thrust is constant and the two steppers agree.
+
 ---
 
 ## The controller's prediction model
@@ -186,13 +190,14 @@ Its phase is exactly $-\omega\Delta t/2$ below the Nyquist frequency, which is t
 - **It does matter for the loop.** Compared with the continuous loop, the sampled loop has lost the phase of a $\Delta t/2$ delay. Any continuous-time analysis of the closed loop must include it, and that includes the loop-gain computation of entry 10.
 - **It sets the meaning of "zero injected delay".** At zero injected delay, the sampled loop already behaves as if it had about 5 ms of delay, relative to the continuous loop. Injected delays are therefore always reported as $D$ (what we inject). Any continuous-time analysis states the total effective delay $D + \Delta t/2$, plus one $\Delta t$ more if computation delay is ever modelled.
 
-**What, then, is the discretization's contribution to model mismatch at zero injected mismatch?** Four things, and they define the noise floor that Phase 3 measures:
+**What, then, is the discretization's contribution to model mismatch at zero injected mismatch?** Five things, and they define the noise floor that Phase 3 measures:
 1. The prediction model's integration error. This is zero for an exact-ZOH LTI model, and $5\times10^{-6}$ relative on the linear part for one RK4 step per period.
 2. The linearisation error, if the MPC is linear.
 3. Behaviour between samples, which the prediction does not see.
 4. The deliberate model simplifications that are not discretization at all, but appear at the same time: the diagonal inertia in the model against the full matrix in the plant (entry 03).
+5. The simulator's first-order lag splitting (the plant clock, above): 0.24 mm after 0.5 s in the open-loop rollout.
 
-The plant's own integration error ($5\times10^{-11}$ over 0.2 s) is negligible against all four. No mismatch effect smaller than the measured noise floor will be claimed.
+The reference step's own integration error ($5\times10^{-11}$ over 0.2 s) is negligible against all five. No mismatch effect smaller than the measured noise floor will be claimed.
 
 ---
 

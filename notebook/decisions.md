@@ -223,6 +223,11 @@ The hypothesis was that the controller's open-loop thrust estimate lags the true
 - **The window includes past states.** The proposal's window of current state and past inputs cannot form a residual.
 - **Gain form (audit F-3, F-4).** The bias $\alpha N(\mathbf w_{\text{nom}})$ is an exogenous input. The rest is a pointwise sector bound with $\bar\alpha$, the largest trust the soft layer can command, so trust may vary with time and state and needs no Lipschitz condition. The closed-loop gain is at most $\gamma/(1-\gamma\bar\alpha L_N)$.
 
+## 2026-12-21 — `src/` opened for the Phase 2 plant only
+
+- **Decision.** The "no `src/` code" rule of the theory phase is lifted for the Phase 2 simulator and plant work, and for nothing else. That work rests only on entries 00 to 05, which are finished; 00 to 04 are audited. The rule still holds for the MPC, the residual and the supervisor.
+- **Order of work.** The pure-Python reference plant and its standing tests come first. The MuJoCo and RotorPy interfaces follow and are checked against that plant, as entry 05 requires.
+
 ## 2026-11-12 — Critical open problem before entry 05 and beyond: F-2
 
 **The reference correction for a dynamic (zero-DC) mismatch is undefined.** The proposal maps the predicted mismatch to "the reference offset that cancels it at steady state". Motor-lag error and delay do not move the equilibrium (entry 04), so they have no steady-state effect, and such a map has nothing to cancel for them. It either does nothing, or, through a noisy prediction, injects a purely state-dependent signal that adds loop gain.

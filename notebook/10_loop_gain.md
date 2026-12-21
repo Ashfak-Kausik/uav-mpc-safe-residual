@@ -136,7 +136,7 @@ in ISS gain form (audit F-3). This is the quantity the hard layer certifies. **I
 **Deferred, noted, not forgotten.**
 - LipSDP for $L_N$ (needs an SDP solver; only worth it if $L_N$ turns out to be the binding factor).
 - A proof that $\bar\gamma$ over the continuum of Θ is not much larger than the grid supremum. The plan: a finer grid near the worst corner, plus continuity, recorded with entry 07's margins.
-- The choice of filter $E$ (which averages, which differences, which window lengths) belongs to the residual-model design of Phase 3. This entry fixes only its form and how it is certified.
+- The choice of filter $E$ (which averages, which differences, which window lengths) belongs to the residual-model design of Phase 5. This entry fixes only its form and how it is certified.
 
 **Open.**
 - How much of the nonlinear plant's behaviour the linear bound covers: measured with the oracle in Phase 4, stated as an assumption in entry 14.

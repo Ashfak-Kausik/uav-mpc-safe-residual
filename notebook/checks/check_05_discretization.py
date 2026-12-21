@@ -247,6 +247,58 @@ rep.check("plant integrator is 4th order with renormalisation (halving h cuts th
           12 < e1 / e2 < 20 and 12 < e2 / e3 < 20)
 rep.check("plant global error at h = 1 ms over 0.2 s is below 1e-9", e3 < 1e-9, f"{e3:.1e}")
 
+
+# the simulator's timing chain: exact lag update, then RK4 on the rigid body with the updated thrust held over h
+def interface_step(x, u, h):
+    f = x[13:17] + (1 - np.exp(-h / tau)) * (u - x[13:17])
+    rate = lambda s: plant_f(np.concatenate([s, f]), f)[:13]
+    s = x[:13]
+    k1 = rate(s); k2 = rate(s + h / 2 * k1); k3 = rate(s + h / 2 * k2); k4 = rate(s + h * k3)
+    s = s + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+    s[6:10] /= np.linalg.norm(s[6:10])
+    return np.concatenate([s, f])
+
+
+def position_gap(h, T=0.5):
+    """Position gap [m] at T between the timing chain and the 17-state RK4 step, on the rollout of run()."""
+    x = np.zeros(17); x[6] = 1.0; x[10:13] = [2.0, -1.5, 3.0]; x[13:17] = m * g / 4
+    y = x.copy()
+    u = m * g / 4 + 0.01 * np.array([1.0, -0.5, 0.8, -0.3])
+    for _ in range(int(round(T / h))):
+        x = interface_step(x, u, h); y = plant_step(y, u, h)
+    return np.linalg.norm(x[:3] - y[:3])
+
+
+gap = {h: position_gap(h) for h in (2e-3, 1e-3, 5e-4)}
+print("   timing chain vs 17-state RK4, position gap at 0.5 s:", {f"{h*1e3} ms": f"{v*1e3:.3f} mm" for h, v in gap.items()})
+rep.check("the simulator's timing chain differs from the 17-state RK4 step by 0.24 mm after 0.5 s at h = 1 ms",
+          abs(gap[1e-3] - 2.4e-4) < 5e-6, f"{gap[1e-3]*1e3:.3f} mm")
+rep.check("... and the gap is first order in h (halving h halves it)",
+          abs(gap[2e-3] / gap[1e-3] - 2) < 0.05 and abs(gap[1e-3] / gap[5e-4] - 2) < 0.05,
+          f"ratios {gap[2e-3]/gap[1e-3]:.3f}, {gap[1e-3]/gap[5e-4]:.3f}")
+
+# the 0.2 mm floor of entry 07 (closed-loop step, last second of 3 s) is settling, not this gap
+import plant07
+
+
+class ReferencePlant(plant07.Plant):
+    def step_period(self, fcmd):
+        x = np.concatenate([self.x, self.f])
+        for _ in range(plant07.SUB):
+            x = plant_step(x, fcmd, H)
+        self.x, self.f = x[:13], x[13:]
+
+
+r07 = np.array([0.5, 0.0, 1.2, 0.0])
+err = {}
+for name, cls in (("chain", plant07.Plant), ("reference", ReferencePlant)):
+    X07, _, _ = plant07.run_closed_loop(cls(), r07, steps=400)
+    e07 = np.abs(X07[:, :3] - r07[:3]).max(axis=1)
+    err[name] = (e07[200:300].max(), e07[300:].max())
+    print(f"   entry 07 step test, {name}: max error {err[name][0]*1e3:.3f} mm in second 3, {err[name][1]*1e3:.4f} mm in second 4")
+rep.check("entry 07's no-mismatch 0.2 mm is settling: 0.21 mm with either stepper, below 0.01 mm one second later",
+          all(abs(v[0] - 2.1e-4) < 5e-6 and v[1] < 1e-5 for v in err.values()))
+
 # motor lag inside the plant: exact per-substep update equals the continuous lag for a held command
 f0, fc = 0.05, 0.11
 f = f0
