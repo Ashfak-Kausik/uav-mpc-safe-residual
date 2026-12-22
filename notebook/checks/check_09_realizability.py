@@ -8,7 +8,7 @@ from linmodel import NX, NU, NY
 from mpc06 import DT, N, Ad, Bd, U_MAX, U_MIN, DU_MAX
 from ref08 import Fx, Fflat, traj_fig8, plant_disc, NWS
 from realiz09 import (TrajQP, affine_U, full_window, ratio_test, pwa_ratio, lp_ratio, h_vec, G, ROW_KIND, DU_DR,
-                      POS_COLS, Xi, Su, YROWS, nU, lin_step, G_tilt, G_alt)
+                      POS_COLS, Xi, Su, YROWS, nU, lin_step, G_tilt, G_alt, LAM_TOL)
 
 rep = Report("check_09_realizability")
 rng = np.random.default_rng(9)
@@ -85,6 +85,7 @@ rep.check("closed loop with a correction inside r_H at every step: outputs are a
 
 # ---------------------------------------------------------------- r_H against the exact PWA ratio and the LP
 res = {}
+lam_seen, dev_released, dev_other = [], [], []       # multipliers; QP against the affine law at 0.98 r_PWA
 t_rh = t_pwa = t_lp = 0.0
 for period, mr in ((3.0, 1.0), (2.2, 1.3), (2.0, 1.3)):
     pl = traj_fig8(T_s=6.0, period=period); pl[0, :, 2] += 1.0
@@ -106,10 +107,15 @@ for period, mr in ((3.0, 1.0), (2.2, 1.3), (2.0, 1.3)):
                     vec = np.r_[0.05 * v / max(np.linalg.norm(v), 1e-9), 0, 0]   # drag-type lateral lead
                 dR = np.tile(vec, NWS); dF = np.zeros_like(Fw); dF[POS_COLS] = dR; dU = DU_DR @ dR
                 t0 = time.perf_counter(); rh, _ = ratio_test(Uq, dU, xh, u_prev); t_rh += time.perf_counter() - t0
-                t0 = time.perf_counter(); rp, *_ = pwa_ratio(Uq, xh, u_prev, Fw, dF); t_pwa += time.perf_counter() - t0
+                t0 = time.perf_counter(); rp, dUp, lam, _, released = pwa_ratio(Uq, xh, u_prev, Fw, dF); t_pwa += time.perf_counter() - t0
                 t0 = time.perf_counter(); rl, st = lp_ratio(Uq, xh, u_prev, dU); t_lp += time.perf_counter() - t0
                 act = int(np.sum(h_vec(xh, u_prev) - G @ Uq <= 1e-9))
                 S.append((rh, rp, rl, act, z[nU:].max(), st))
+                if act:
+                    lam_seen.append(lam)
+                    zb, fb = qp.solve(xh, u_prev, Fw + 0.98 * rp * dF)
+                    dev = np.abs(zb[:nU] - (Uq + 0.98 * rp * dUp)).max() if fb == 1 else np.inf
+                    (dev_released if released else dev_other).append(dev)
         x, fhat, hist = lin_step(x, fhat, hist, Uq[:NU], Phi, G0, G1, d, c)
     res[(period, mr)] = np.array(S, dtype=float)
 for key, S in res.items():
@@ -125,9 +131,19 @@ rep.check("no active constraint (premise of Result 1): r_H = r_PWA to 1e-12 in a
 rep.check("r_H never exceeds the physical (LP) ratio, and is within 0.032 of it everywhere (mean gap <= 0.002)",
           np.all(allS[:, 2] >= allS[:, 0] - 1e-7) and np.max(allS[:, 2] - allS[:, 0]) < 0.033 and np.mean(allS[:, 2] - allS[:, 0]) < 0.0021)
 act = ~na
+lam_seen = np.concatenate(lam_seen)
+weak = lam_seen[np.abs(lam_seen) < LAM_TOL]
+print(f"   multipliers of active rows: {len(lam_seen)}, of which weakly active {len(weak)}; largest weak |lambda| "
+      f"{np.abs(weak).max():.1e}, smallest other {lam_seen[np.abs(lam_seen) >= LAM_TOL].min():.2f}")
+rep.check("the multiplier tolerance 1e-5 sits in a clear gap: every multiplier is below 1e-5 in size or above 0.1",
+          np.all((np.abs(lam_seen) < LAM_TOL) | (lam_seen > 0.1)) and len(weak) > 0)
+print(f"   QP re-solved at 0.98 r_PWA against the affine law: largest difference {max(dev_released):.1e} in the "
+      f"{len(dev_released)} evaluations with a released row, {max(dev_other):.1e} in the other {len(dev_other)}")
+rep.check("directional rule: with a released row, the QP still follows the affine law at 0.98 r_PWA (to 1e-9)",
+          len(dev_released) > 0 and max(dev_released) < 1e-9)
 rep.check("with constraints already active (69-79 % of the aggressive runs), r_H OVER-states the exact transmission "
-          "ratio r_PWA in 135 of 596 evaluations: r_H certifies Result 1 only without active constraints",
-          np.sum(allS[act, 0] > allS[act, 1] + 1e-9) == 135 and len(res[(2.2, 1.3)]) + len(res[(2.0, 1.3)]) == 596
+          "ratio r_PWA in 122 of 596 evaluations: r_H certifies Result 1 only without active constraints",
+          np.sum(allS[act, 0] > allS[act, 1] + 1e-9) == 122 and len(res[(2.2, 1.3)]) + len(res[(2.0, 1.3)]) == 596
           and abs(np.mean(res[(2.2, 1.3)][:, 3] > 0) - 0.69) < 0.01 and abs(np.mean(res[(2.0, 1.3)][:, 3] > 0) - 0.79) < 0.01)
 nev = len(allS)
 print(f"   time per evaluation (Python, PC): r_H {t_rh/nev*1e3:.3f} ms, r_PWA {t_pwa/nev*1e3:.3f} ms, LP {t_lp/nev*1e3:.2f} ms")

@@ -70,6 +70,12 @@ The region with **no active constraint** is the set of parameters where the unco
 
 **When constraints are already active.** The MPC is then in a different critical region, with a different affine law. The exact transmission ratio is the distance to the boundary of *that* region, computed from the KKT sensitivity of the current active set: how the solution and the active multipliers move with β. We call it $r_{\text{PWA}}$. It ends where an inactive row becomes active or an active multiplier reaches zero. It is exact for the QP, but it requires the active set and a solve with it.
 
+**The degenerate case: a row active with a zero multiplier** (added 2026-12-22). Such a row is *weakly* active: the solution touches it without being held by it. The current parameter then lies on the boundary between two critical regions, one with the row active and one without, and the active set alone does not say which law applies next. A plain computation reads the sign of a multiplier that is zero up to rounding, and returns either 0 or the full distance by chance. The direction of the correction decides instead:
+
+> **Directional rule.** If an active row has a multiplier below $10^{-5}$ and the correction would make it negative, release the row and recompute the sensitivity. Repeat until no such row is left. Then compute the exit distance as before.
+
+Returning 0 in this case would be cautious but not exact: the QP does follow one affine law up to the larger ratio. The tolerance is not delicate. In the study below every multiplier is either below $5\times10^{-6}$ in size or above 0.4.
+
 ---
 
 ## 4. Measuring the error against the exact answers
@@ -92,14 +98,18 @@ A first, naive formulation of the LP returned wrong optima: β ≈ 0 where the r
 | Scenario | Evaluations | Constraints active | $r_H < 1$ | $r_H > r_{\text{PWA}}$ | $r_{\text{LP}} - r_H$: max / mean |
 |---|---|---|---|---|---|
 | 3.0 s figure-8, nominal | 298 | 0 % | 50 % | 0 | 0.021 / 0.0001 |
-| 2.2 s figure-8, mass ×1.3 | 298 | 69 % | 58 % | 64 | 0.030 / 0.0012 |
-| 2.0 s figure-8, mass ×1.3 | 298 | 79 % | 60 % | 71 | 0.032 / 0.0020 |
+| 2.2 s figure-8, mass ×1.3 | 298 | 69 % | 58 % | 61 | 0.030 / 0.0012 |
+| 2.0 s figure-8, mass ×1.3 | 298 | 79 % | 60 % | 61 | 0.032 / 0.0020 |
 
 What this shows:
 1. **Where Result 1's premise holds, $r_H = r_{\text{PWA}}$ to $10^{-12}$** in all 452 such evaluations. There the ratio test *is* the exact answer.
 2. **$r_H$ never exceeds the physical ratio and is within 0.032 of it everywhere** (mean gap at most 0.002). So the ratio test is not conservative in practice: almost all of what the rotors could deliver, the affine law asks for.
-3. **When constraints are already active, $r_H$ over-states the exact transmission ratio** in 135 of 596 evaluations, sometimes by the whole range. In those cases the cheap test says "transmitted in full" while the MPC is in fact about to change its active set. **The ratio test is a certificate only when no constraint is active.**
+3. **When constraints are already active, $r_H$ over-states the exact transmission ratio** in 122 of 596 evaluations, sometimes by the whole range. In those cases the cheap test says "transmitted in full" while the MPC is in fact about to change its active set. **The ratio test is a certificate only when no constraint is active.**
 4. **The correction is often not fully realizable** even on the moderate trajectory: $r_H < 1$ in half the evaluations. A 0.16 m altitude shift requested all at once, over the whole horizon, asks for a large immediate thrust change. This is why trust should rise gradually. The soft layer's rate limit on increases of α (proposal) is not a cosmetic choice: it keeps the requested input change small enough to be realizable.
+
+**Check of the directional rule.** In every evaluation where a row was released (27 to 29 of the 442 with active constraints, depending on rounding), the QP was solved again at 0.98 $r_{\text{PWA}}$ and compared with the affine law. The largest difference is of order $10^{-15}$.
+
+**Correction (2026-12-22).** An earlier version gave 135 instead of 122, for two reasons that the check now guards against. The sign of rounding-level multipliers decided 14 evaluations, so the count varied between machines. And the sensitivity came from a least-squares solve of a KKT matrix with a condition number of about $10^{12}$, which dropped real singular values and let active rows move. That did not change the count, but it changed $r_{\text{PWA}}$ in 79 evaluations, by up to 0.97. The sensitivity is now solved with normalised rows and no truncation, and the count is 122 under every BLAS setting tried.
 
 **The rule for the hard layer (decision, [decisions.md](decisions.md)).** The realizability bound is $r_H$ when the current QP solution has **no active constraint**. The solver reports its active set, so this costs nothing to know. Otherwise the bound is $r_{\text{PWA}}$, the exact region-exit ratio of the current active set.
 
@@ -125,7 +135,7 @@ What this shows:
 **Committed.**
 - **Definition.** $r_H$ is the ratio test over all 420 QP rows (box, rate, soft tilt, soft altitude) with the slacks at zero, along $\delta\mathbf U = (\partial\mathbf U^{\text{aff}}/\partial\Delta\mathbf R)\,\Delta\mathbf R$. That sensitivity is a constant matrix, because the MPC is linear and time-invariant.
 - **Target Result 1, proved for the MPC we run.** If no row is active at the current solve and β ≤ $r_H$, the constrained QP's solution is the affine law with zero slacks: the correction is transmitted in full and the command is affine in β. The bound is sharp (checked at 1.05 $r_H$). The proposal's "to first order" caveat does not apply: the MPC is linear, and only the plant's response is not.
-- **Validity region.** $r_H$ is the exit distance from the critical region with no active constraint. With constraints active, the exact transmission ratio is $r_{\text{PWA}}$ of the current active set, and $r_H$ can over-state it (135 of 596 evaluations in aggressive runs).
+- **Validity region.** $r_H$ is the exit distance from the critical region with no active constraint. With constraints active, the exact transmission ratio is $r_{\text{PWA}}$ of the current active set, and $r_H$ can over-state it (122 of 596 evaluations in aggressive runs). Weakly active rows are resolved by the directional rule.
 - **Error against the physical LP.** $r_H$ never exceeds $r_{\text{LP}}$ and is within 0.032 of it (mean at most 0.002).
 - **Hard-layer rule.** Use $r_H$ when no constraint is active, otherwise $r_{\text{PWA}}$.
 
@@ -133,6 +143,7 @@ What this shows:
 - Measured on-board cost of $r_H$ and $r_{\text{PWA}}$ (hardware phase).
 - The same measurement on the nonlinear plant, and with the oracle corrections of entry 08 instead of representative ones. Both are part of the oracle experiments of Phase 4.
 - How the soft layer's rate limit on trust should be set from $r_H$: entry 12.
+- **Jumps in the trust limit: entry 12.** The directional rule removes the ambiguity, not the discontinuity. $r_{\text{PWA}}$ can still change abruptly when a constraint becomes active or inactive: in the 2.0 s figure-8 it falls from 1.00 to 0.006 between two samples 30 ms apart. The soft layer must handle such jumps.
 
 **Open for the next entry (10, the loop-gain bound).** Realizability guards against saturation; it says nothing about the second mechanism, the feedback loop that a state-dependent correction closes (entry 08). Entry 10 computes the closed-loop gain from a reference perturbation to the window the learned correction reads, *including attitude*, as entry 07 requires. It certifies a Lipschitz bound for the learned map, and checks that the resulting small-gain bound on α is not vacuous.
 

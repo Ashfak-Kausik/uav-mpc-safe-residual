@@ -181,7 +181,7 @@ def tail(X, n=100):
 
 
 X, fl = nl()
-rep.check("nonlinear, no mismatch: converges (noise floor: last-second error 0.2 mm)", tail(X) < 5e-4 and fl == {1}, f"{tail(X)*1e3:.2f} mm")
+rep.check("nonlinear, no mismatch: converges (residual settling at 3 s: last-second error 0.2 mm)", tail(X) < 5e-4 and fl == {1}, f"{tail(X)*1e3:.2f} mm")
 X, fl = nl(mass_ratio=1.2)
 rep.check("nonlinear, mass +20 %: altitude settles 106 mm low, as the linear prediction (2 x 53 mm)",
           abs((r[2] - X[-1, 2]) - 0.106) < 0.002 and np.abs(X[-1, 0:2] - r[0:2]).max() < 1e-3)

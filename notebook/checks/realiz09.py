@@ -103,31 +103,55 @@ def ratio_test(U, dU, x0, u_prev, tol=1e-12):
     return r, (int(np.flatnonzero(pos)[i]) if r < 1.0 else None)
 
 
-def pwa_ratio(U, x0, u_prev, Fwin, dF, act_tol=1e-9):
-    """r_PWA: largest beta in [0, 1] for which the QP's solution stays in its current critical region (same active
-    set) as the correction beta * dF is added. KKT sensitivity of the current active set: exact for the QP.
-    Returns (r, dU, lam, active set)."""
-    h = h_vec(x0, u_prev)
-    slack = h - G @ U
+LAM_TOL = 1e-5            # below this a multiplier counts as zero (weakly active row); the gap around it is checked
+HU_chol = np.linalg.cholesky(HU)
+
+
+def active_sensitivity(Aset, FdF):
+    """(dU, dlam) per unit beta with the rows Aset held active: KKT system solved in the range space of the
+    Hessian, with unit-norm rows. Not lstsq on the whole KKT matrix: its condition number is about 1e12 (small tilt
+    rows against a large Hessian), and lstsq then drops real singular values and lets the active rows move."""
+    sc = np.linalg.norm(G[Aset], axis=1)
+    Y = np.linalg.solve(HU_chol, (G[Aset] / sc[:, None]).T)
+    q = np.linalg.solve(HU_chol, -FdF)
+    Qy, Ry = np.linalg.qr(Y)
+    dlam = np.linalg.solve(Ry, Qy.T @ q)
+    return np.linalg.solve(HU_chol.T, q - Y @ dlam), dlam / sc
+
+
+def pwa_ratio(U, x0, u_prev, Fwin, dF, act_tol=1e-9, lam_tol=LAM_TOL):
+    """r_PWA: largest beta in [0, 1] up to which the QP's solution follows one affine law as beta * dF is added.
+    KKT sensitivity of the current active set: exact for the QP.
+
+    Directional rule for weakly active rows: a row can be active with a zero multiplier. The current point is then on
+    the boundary between two critical regions, and the correction decides which one is entered. If it would make such a
+    multiplier negative, the row is released, the sensitivity recomputed, and this repeats until none is left.
+    Returns (r, dU, multipliers of all active rows, active set used, released rows)."""
+    slack = h_vec(x0, u_prev) - G @ U
     Aset = np.flatnonzero(slack <= act_tol)
-    GA = G[Aset]
-    nA = len(Aset)
-    f = f_vec(x0, Fwin)
-    lam = np.linalg.lstsq(GA.T, -(HU @ U + f), rcond=None)[0] if nA else np.zeros(0)
-    KKT = np.block([[HU, GA.T], [GA, np.zeros((nA, nA))]])
-    rhs = np.r_[-FU_F @ dF, np.zeros(nA)]
-    sol = np.linalg.lstsq(KKT, rhs, rcond=None)[0]
-    dU, dlam = sol[:nU], sol[nU:]
+    grad = HU @ U + f_vec(x0, Fwin)
+    FdF = FU_F @ dF
+    multipliers = lambda A: np.linalg.lstsq(G[A].T, -grad, rcond=None)[0] if len(A) else np.zeros(0)
+    lam_all = lam = multipliers(Aset)
+    released = []
+    while True:
+        dU, dlam = active_sensitivity(Aset, FdF)
+        weak = np.flatnonzero((lam < lam_tol) & (dlam < -1e-12))
+        if not len(weak):
+            break
+        j = weak[np.argmin(dlam[weak])]
+        released.append(int(Aset[j]))
+        Aset = np.delete(Aset, j)
+        lam = multipliers(Aset)
     r = 1.0
     rate = G @ dU
-    inact = np.setdiff1d(np.arange(G.shape[0]), Aset)
-    for i in inact:
+    for i in np.setdiff1d(np.arange(G.shape[0]), Aset):
         if rate[i] > 1e-12:
             r = min(r, max(slack[i], 0.0) / rate[i])
-    for j in range(nA):
+    for j in range(len(Aset)):
         if dlam[j] < -1e-12:
             r = min(r, max(lam[j], 0.0) / -dlam[j])
-    return r, dU, lam, Aset
+    return r, dU, lam_all, Aset, released
 
 
 def lp_ratio(U, x0, u_prev, dU):

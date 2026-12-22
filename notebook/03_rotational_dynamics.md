@@ -165,7 +165,7 @@ We collect the checks scattered above into the list the simulator entry must imp
 5. **Ballistic check**: with T = 0 and no drag, the trajectory is an exact parabola and total mechanical energy $\tfrac12 m\|\mathbf{v}\|^2 + mgz$ is conserved. Catches a sign or factor error in the translational equation.
 6. **Hover fixed point**: level attitude with T = mg holds position indefinitely, with drift bounded by integrator tolerance.
 7. **Integrator order**: halving the step reduces error by roughly sixteen, confirming genuine fourth-order accuracy and catching an accidental Euler step.
-8. **Independent cross-check**: a second implementation using Euler-angle attitude must agree with this one in the small-angle regime. Disagreement localises the bug to one of the two.
+8. **Independent cross-check**: a second implementation using Euler-angle attitude must agree with this one in the small-angle regime. Disagreement localises the bug to one of the two. *Deferred:* the Phase 2 cross-check against MuJoCo, an independent implementation, stands in for this test.
 ---
  
 ## What this entry commits us to, and what is open

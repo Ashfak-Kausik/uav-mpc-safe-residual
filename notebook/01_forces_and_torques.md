@@ -130,7 +130,7 @@ With $+x$ forward and $+y$ to the left, the four rotors are numbered counter-clo
 
 Here $s_i$ is the sign of the reaction torque about body z. A rotor that spins clockwise seen from above spins in the negative sense about body z, so its reaction on the airframe is positive. Diagonal pairs (1, 3) and (2, 4) share a spin direction, which is what makes the reaction torques cancel at equal thrusts.
 
-**Correspondence with the Crazyflie (verified).** The Crazyflie's own motor numbering is different from ours. Its firmware mixer (`power_distribution_quadrotor.c`) places M1 at front-right, M2 at rear-right, M3 at rear-left and M4 at front-left, numbering clockwise seen from above. So M1, M2, M3, M4 are our rotors 4, 3, 2, 1. The Bitcraze propeller documentation mounts the counter-clockwise propellers on M1 and M3 and the clockwise ones on M2 and M4. Our rotor 1 (= M4) and rotor 3 (= M2) are therefore clockwise, as in the table. Phase 2 still tests the mapping in simulation, because a permuted motor order produces a simulator that hovers correctly and turns the wrong way.
+**Correspondence with the Crazyflie (verified).** The Crazyflie's own motor numbering is different from ours. Its firmware mixer (`power_distribution_quadrotor.c`) places M1 at front-right, M2 at rear-right, M3 at rear-left and M4 at front-left, numbering clockwise seen from above. So M1, M2, M3, M4 are our rotors 4, 3, 2, 1. The Bitcraze propeller documentation mounts the counter-clockwise propellers on M1 and M3 and the clockwise ones on M2 and M4. Our rotor 1 (= M4) and rotor 3 (= M2) are therefore clockwise, as in the table. Phase 2 tests our own rotor order in simulation, because a permuted motor order produces a simulator that hovers correctly and turns the wrong way. The M1–M4 numbering itself is still untested there (see the open items below).
 
 ### From rotor position to roll and pitch torque
 
@@ -307,9 +307,10 @@ Two caveats are deliberate and stated here so that they are never forgotten. **T
 
 ## How the simulators differ from this model
 
-**MuJoCo Menagerie Crazyflie (`bitcraze_crazyflie_2/cf2.xml`).** The model is actuated by a **body wrench**, not by four rotors. It has a collective-thrust motor with range 0–0.35 N and three body-moment motors with gear $-10^{-5}$, all applied at one site at the body origin. Two traps follow:
+**MuJoCo Menagerie Crazyflie (`bitcraze_crazyflie_2/cf2.xml`).** The model is actuated by a **body wrench**, not by four rotors. It has a collective-thrust motor with range 0–0.35 N and three body-moment motors with gear $-10^{-5}$, all applied at one site at the body origin. Three traps follow:
 - The moment gears are **negative**, so a positive control produces a negative moment.
 - The ranges are, in the model's own README, "currently arbitrary". The thrust range alone would mean TWR = 1.32.
+- The model sets an **air density and viscosity** (1.225 kg/m³ and $1.8\times10^{-5}$ Pa·s), which switches on MuJoCo's own fluid drag. It is nearly quadratic in speed: 0.0031 N at 1 m/s and 0.0122 N at 2 m/s, or 4.3 percent of our weight. It would add silently to the injected drag of entry 07, so our interface sets both to zero ([decisions.md](decisions.md), 2026-12-22).
 
 The model also has no rotor geometry, and its mass (27 g) and inertia (from an MIT identification) differ from ours. Our own simulator interface therefore owns the actuation. Commanded thrusts pass through the delay buffer (plant only), then the motor lag, then the per-rotor box. The mixer $\mathbf{M}$ turns the result into a wrench, and the interface applies that wrench to the body directly, overriding mass and inertia with the values above. Phase 2 tests the moment sign explicitly.
 
@@ -346,6 +347,7 @@ For the main cross-simulator check we **override RotorPy's $c_{\tau f}$ with our
 - Whether the *plant's* motor lag acts on thrust or on rotor speed (entry 07). The nominal model's lag acts on thrust.
 - The bench re-identification of $f_{\max}$, $f_{\min}$, the thrust map and $\tau_m$ on the purchased 2.1+ (hardware phase), under the flight firmware's thrust configuration. Until then, results are reported with the committed values and the TWR spread in mind.
 - The command rate limit $\delta_{\max}$ (entry 06).
+- **The Crazyflie's M1–M4 numbering and the propeller spin directions, as a test.** The Menagerie model cannot test them, because it has no rotors: the interface computes the wrench from our own rotor table. They rest on the firmware and the propeller documentation until the hardware phase.
 
 **Open for the next entry (02, translational dynamics).** We now have the forces and torques and we know they live in mixed frames, thrust in the body frame and gravity in the world frame, joined by the orientation. Entry 02 uses this to write the translational equations of motion: how the total force produces linear acceleration in the world frame once the body thrust is rotated in. Entry 03 then does the rotational half, taking the torques $\boldsymbol{\tau}$ produced by the map above and turning them into angular acceleration about the body axes.
 

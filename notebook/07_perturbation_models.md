@@ -24,7 +24,7 @@ The plant is the nonlinear rigid body of entries 02–03, with the **full** iner
 5. **Mixer.** $(T, \boldsymbol\tau) = \mathbf M\mathbf f$ (entry 01).
 6. **Rigid body.** The wrench acts on the body. Rotor drag (section 4) acts on the body. The mass is $m' = s_m\,m$ (section 5).
 
-The order matters. The delay sits *before* the motor lag, because a late command is still filtered by the motor once it arrives. The clip sits *before* the delay, because the firmware limits the command it sends. At zero mismatch ($s_\tau = 1$, $D = 0$, no drag, $s_m = 1$) the plant differs from the MPC's model only by the deliberate simplifications of the noise floor (entry 05): full versus diagonal inertia, nonlinear versus linear dynamics, and continuous versus sampled time. In a closed-loop step test it converges to within 0.2 mm, which is the noise floor of these tests.
+The order matters. The delay sits *before* the motor lag, because a late command is still filtered by the motor once it arrives. The clip sits *before* the delay, because the firmware limits the command it sends. At zero mismatch ($s_\tau = 1$, $D = 0$, no drag, $s_m = 1$) the plant differs from the MPC's model only by the deliberate simplifications of the noise floor (entry 05): full versus diagonal inertia, nonlinear versus linear dynamics, continuous versus sampled time, and the first-order lag splitting of the timing chain. In a closed-loop step test the last-second error at 3 s is 0.2 mm. That is the step's residual settling, not a fixed noise floor: it falls below 0.01 mm one second later (checked in entry 05). The zero-mismatch noise floor depends on the trajectory. We measure it in Phase 3 on the moving experimental trajectories and do not read it off a partially settled step.
 
 ---
 
@@ -153,7 +153,7 @@ The constrained QP is solved at every period (implementation b), on the nonlinea
 
 | Case | Inside Θ? | Result |
 |---|---|---|
-| no mismatch | yes | converges; last-second error 0.2 mm (the noise floor of this test) |
+| no mismatch | yes | converges; last-second error 0.2 mm (residual settling at 3 s, not a noise floor) |
 | mass +20 % | yes | settles **106 mm low**, exactly the linear prediction (2 × 53 mm); lateral error below 1 mm |
 | drag ×4 | yes | set-point reached, no steady effect (as predicted for set-points) |
 | lag ×0.5 and ×1.5, thrust and speed form | yes | all converge |
