@@ -31,6 +31,12 @@ To keep the equations unambiguous, we fix the following symbols, extending entry
 The first equation is the simplest, and it is exact. The rate of change of position is, by definition, the velocity. There is nothing to derive:
  
 $$\dot{\mathbf{p}} = \mathbf{v}$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf{p}$ | Position of the centre of mass, world frame | m |
+| $\dot{\mathbf{p}}$ | Its rate of change (a dot always means a time derivative) | m/s |
+| $\mathbf{v}$ | Linear velocity, world frame | m/s |
  
 This is the instantaneous form of the familiar idea that distance equals velocity times time; here we simply state that at every instant the position is changing at the rate given by the current velocity. Integrating this equation forward is how we move the drone's position through space once we know its velocity.
  
@@ -41,24 +47,60 @@ This is the instantaneous form of the familiar idea that distance equals velocit
 The second equation is the heart of this entry. It comes from Newton's second law, that acceleration equals total force divided by mass:
  
 $$m\dot{\mathbf{v}} = \sum \mathbf{F} \qquad\Longrightarrow\qquad \dot{\mathbf{v}} = \frac{1}{m}\sum \mathbf{F}$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $m$ | Mass of the drone | kg |
+| $\dot{\mathbf{v}}$ | Linear acceleration, world frame | m/s² |
+| $\sum\mathbf{F}$ | Sum of all forces on the drone, world frame | N |
+| $\Longrightarrow$ | "Which gives" | — |
  
 Our nominal model has two forces, and the only subtlety, the one that must be handled carefully, is that they live in different frames.
  
 **Gravity** is naturally a world frame quantity, pointing along negative world z as fixed in entry 00:
  
 $$\mathbf{F}_{\text{gravity}} = -mg\,\mathbf{e}_3 = \begin{bmatrix} 0 \\ 0 \\ -mg \end{bmatrix}$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf{F}_{\text{gravity}}$ | Weight as a force vector, world frame | N |
+| $g$ | Magnitude of gravitational acceleration, 9.81 | m/s² |
+| $\mathbf{e}_3$ | Unit vector $(0, 0, 1)$; here it is world up | none |
  
 **Thrust** is naturally a body frame quantity. The four propellers push the drone along its own body z axis, so in body coordinates the thrust is T·e₃. But we cannot add a body frame vector to a world frame vector directly. We must first rotate the thrust into the world frame using the rotation matrix R(q):
  
 $$\mathbf{F}_{\text{thrust}} = \mathbf{R}(\mathbf{q})\,(T\mathbf{e}_3) = T\,\mathbf{R}(\mathbf{q})\mathbf{e}_3$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf{F}_{\text{thrust}}$ | Thrust as a force vector, world frame | N |
+| $T$ | Total thrust, the sum of the four rotor thrusts | N |
+| $T\mathbf{e}_3$ | The same thrust written in the body frame, along body z | N |
+| $\mathbf{q}$ | Orientation quaternion, body to world | none |
+| $\mathbf{R}(\mathbf{q})$ | Rotation matrix built from $\mathbf{q}$; turns body-frame vectors into world-frame ones | none |
  
 The quantity R(q)·e₃ is the third column of R(q); it is the direction of "body up" expressed in the world frame, that is, the actual direction the thrust points once the drone has tilted. This is precisely where the orientation earns its place in the dynamics: it is what connects the direction the drone is pointing to the direction it accelerates. We will refer to this world-frame unit vector often enough that it is worth a name:
  
 $$\mathbf{b}_3(\mathbf{q}) \;\equiv\; \mathbf{R}(\mathbf{q})\,\mathbf{e}_3, \qquad \|\mathbf{b}_3\| = 1$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf{b}_3$ | Thrust direction: the body z axis written in the world frame | none |
+| $\equiv$ | "Is defined as" | — |
+| $\lVert\cdot\rVert$ | Length of a vector | — |
  
 Combining the two forces gives the core translational equation:
  
 $$\boxed{\;\dot{\mathbf{v}} = \frac{T}{m}\,\mathbf{b}_3(\mathbf{q}) \;-\; g\,\mathbf{e}_3\;}$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\dot{\mathbf{v}}$ | Linear acceleration, world frame | m/s² |
+| $T$ | Total thrust | N |
+| $m$ | Mass | kg |
+| $T/m$ | Acceleration that the thrust alone would give | m/s² |
+| $\mathbf{b}_3(\mathbf{q})$ | Thrust direction in the world frame, set by the orientation | none |
+| $g\,\mathbf{e}_3$ | Gravitational acceleration along world z, subtracted because it points down | m/s² |
  
 In words, the linear acceleration equals the thrust, rotated into the world frame and divided by mass, minus gravity. The single thing that is easy to get wrong here, and a classic source of silent error, is forgetting to rotate the thrust; without R(q) one would be adding a body frame vector to a world frame vector, which is meaningless.
  
@@ -73,6 +115,12 @@ Having written the equation, we verify it against two situations we understand p
 **Hover, level and stationary.** Flying level means there is no rotation, so R(q) is the identity matrix and $\mathbf{b}_3 = \mathbf{e}_3$, that is, thrust points straight up. Hovering means the drone is not accelerating, so the left side is zero. Substituting:
  
 $$\mathbf{0} = \frac{T}{m}\mathbf{e}_3 - g\,\mathbf{e}_3 \qquad\Longrightarrow\qquad \frac{T}{m} = g \qquad\Longrightarrow\qquad \boxed{T = mg}$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf{0}$ | Zero vector: no acceleration in hover | m/s² |
+| $\mathbf{e}_3$ | World up, which is also the thrust direction when level | none |
+| $T = mg$ | Hover thrust, equal to the weight | N |
  
 The thrust must equal the weight. This matches the intuition that to hover the drone must exactly overcome gravity, and it also tells us something we will use later: this is exactly why a mass mismatch matters. If the true mass differs from the value the controller assumes, the thrust it computes for hover will be wrong. Open loop, the drone would steadily sink or climb. Under feedback, what happens depends on the controller: a controller without integral action settles at a constant altitude offset, and one with integral action removes it (entry 04). We have, in effect, derived the reason mass mismatch is a perturbation worth studying. Note also what this says about the correction channel: a mass error is an error in a *scalar multiplying the one instantaneous degree of freedom*, which is the most favourable structure a mismatch can possibly have. We should expect, before running anything, that mass is the easiest of our perturbations to correct.
  
@@ -85,12 +133,26 @@ $$\mathbf{b}_3 = \mathbf{R}(\mathbf{q})\mathbf{e}_3 = \begin{bmatrix} \sin\theta
 Substituting into the core equation:
  
 $$\dot{\mathbf{v}} = \frac{T}{m}\begin{bmatrix}\sin\theta \\ 0 \\ \cos\theta\end{bmatrix} - \begin{bmatrix}0 \\ 0 \\ g\end{bmatrix} = \begin{bmatrix} \dfrac{T}{m}\sin\theta \\[6pt] 0 \\[6pt] \dfrac{T}{m}\cos\theta - g \end{bmatrix}$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\theta$ | Pitch angle, the rotation about body y; positive is nose down | rad |
+| $\mathbf{b}_3$ | Thrust direction for that pitch, world frame | none |
+| $\dot{\mathbf{v}}$ | Acceleration; the rows are world x, y and z | m/s² |
+| $\frac{T}{m}\sin\theta$ | Forward acceleration | m/s² |
+| $\frac{T}{m}\cos\theta - g$ | Vertical acceleration | m/s² |
  
 The top row is the key result: the horizontal acceleration equals (T/m)·sin θ. When the drone is level, θ = 0, it is zero and there is no sideways motion. When the drone tilts it becomes nonzero and the drone accelerates forward; tilting more accelerates it faster. This is the entire mechanism by which a quadrotor moves horizontally, now falling directly out of the equation rather than being asserted.
  
 **A useful corollary: coordinated tilt.** If we want to tilt and *not* lose altitude, the bottom row must stay zero, which forces $T = mg/\cos\theta$. Thrust must increase as the secant of the tilt angle. Substituting back into the top row gives the maximum lateral acceleration available at a given tilt:
  
 $$a_{\text{lat}} = g\tan\theta$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $a_{\text{lat}}$ | Lateral (horizontal) acceleration at constant altitude | m/s² |
+| $\theta$ | Tilt angle from level | rad |
+| $g$ | Gravitational acceleration | m/s² |
  
 Two things fall out of this that we will use directly. First, lateral acceleration is capped by the maximum tilt the vehicle can hold, and holding that tilt while maintaining altitude costs a factor $1/\cos\theta$ in thrust, which means the tilt limit is really set by the thrust-to-weight ratio: a vehicle with TWR of 2 runs out of thrust at 60 degrees of tilt, giving at most $g\tan 60° \approx 1.7g$ of lateral acceleration, and that is before any margin is left over for corrections. Second, this couples the two channels: **demanding lateral correction consumes vertical authority.** A realizability test that treats the lateral and vertical channels independently is therefore wrong twice over, once at the rotor level through entry 01's polytope, and once here at the tilt level.
  
@@ -103,10 +165,24 @@ This is the result that entry 01's constraint polytope was waiting for, and it i
 Suppose something, a trajectory generator, an MPC solve, or a learned residual injected at the reference, asks for a desired world-frame acceleration $\mathbf{a}_{\text{des}}$. What does the vehicle have to do to produce it? Rearranging the core equation:
  
 $$T\,\mathbf{b}_3 = m\big(\mathbf{a}_{\text{des}} + g\,\mathbf{e}_3\big)$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf{a}_{\text{des}}$ | Desired acceleration, world frame | m/s² |
+| $g\,\mathbf{e}_3$ | Added so that the thrust also carries the weight | m/s² |
+| $T\,\mathbf{b}_3$ | Thrust vector the vehicle must produce, world frame | N |
+| $m$ | Mass | kg |
  
 The right-hand side is a fully known vector. Since $\mathbf{b}_3$ is a unit vector, taking the norm and then the direction separates cleanly:
  
 $$\boxed{\;T_{\text{req}} = m\,\big\|\mathbf{a}_{\text{des}} + g\,\mathbf{e}_3\big\|, \qquad \mathbf{b}_3^{\text{req}} = \frac{\mathbf{a}_{\text{des}} + g\,\mathbf{e}_3}{\big\|\mathbf{a}_{\text{des}} + g\,\mathbf{e}_3\big\|}\;}$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $T_{\text{req}}$ | Required total thrust (magnitude) | N |
+| $\mathbf{b}_3^{\text{req}}$ | Required thrust direction, a unit vector in the world frame | none |
+| $\mathbf{a}_{\text{des}}$ | Desired acceleration, world frame | m/s² |
+| $\lVert\cdot\rVert$ | Length of a vector | — |
  
 Any desired acceleration determines the required thrust magnitude and the required thrust *direction* uniquely, with one exception. At $\mathbf{a}_{\text{des}} = -g\,\mathbf{e}_3$ (free fall) the thrust is zero and the direction is undefined. Near it the direction becomes ill-conditioned: a small change in the request swings $\mathbf{b}_3^{\text{req}}$ through a large angle. A reference correction that asks for near-free-fall is therefore a badly posed request, independently of the actuator limits. The remaining rotational freedom, yaw about the thrust direction, is unconstrained by translation, which is why yaw is specified separately in a trajectory.
  
@@ -128,6 +204,17 @@ Entry 00 and the tilt check both gestured at the idea that horizontal motion is 
 ### (a) Plant structure: integrators from each plant input
 
 Differentiate a world-frame position component and see how many derivatives it takes before an input appears.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $x$, $z$ | Lateral and vertical position, world frame | m |
+| $v_x$, $v_z$ | Velocity along world x and z | m/s |
+| $\ddot x$, $\ddot z$ | Acceleration along world x and z (two dots: second time derivative) | m/s² |
+| $\boldsymbol{\omega}$ | Body angular velocity | rad/s |
+| $\boldsymbol{\tau}$ | Body torque | N·m |
+| $\delta\theta$, $\delta T$ | Small deviations of pitch and thrust from hover | rad, N |
+| $b_{3,x}$ | World-x component of the thrust direction $\mathbf{b}_3$ | none |
+| $\psi$ | Yaw angle | rad |
 
 **Vertical channel, from collective thrust.** $z \to \dot z = v_z \to \dot v_z$ contains $T$. Two differentiations.
 
@@ -155,6 +242,12 @@ A **reference is not a plant input.** Whatever reference the MPC receives, the v
 2. **Preview.** A reference correction is visible over the whole prediction horizon, so the MPC can start the rotate-then-translate manoeuvre early. A post-solve feedforward acts only at the current step. *(Qualified by entry 06: the primary MPC holds the reference constant over its horizon, so it sees the current correction over the horizon, but not future changes of it. Full preview of a changing correction needs the trajectory formulation deferred to entry 08.)*
 3. **The transfer to the output.** A post-solve correction reaches the output through the plant, $G(s)$, with no feedback shaping. A reference correction reaches it through the closed loop's reference-to-output map $T_{ry}$. That map has finite bandwidth; its DC gain is close to 1, and exactly 1 if the MPC is offset-free. Under saturation it becomes a nonlinear map. The realizability ratio (entry 09) and the loop-gain bound (entry 10) are computed on this transfer, not on an integrator count.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $G(s)$, $G$ | Transfer function of the plant, from its input to the output | mixed |
+| $s$ | Laplace variable | 1/s |
+| $T_{ry}$ | Closed-loop transfer from the reference $r$ to the output $y$; not a thrust | none |
+
 | Injection point | Input computed by | Input constraints respected? | Preview over horizon? | Transfer from correction to output |
 |---|---|---|---|---|
 | Post-solve thrust / torque feedforward | adder after the MPC | no | no | plant $G$, open loop |
@@ -173,6 +266,17 @@ Two caveats we record honestly. First, the chain order is a necessary structural
 **Committed.** The translational dynamics of the drone are given by two equations: the position changes at the rate of the velocity, and the velocity changes according to the thrust rotated into the world frame and divided by mass, minus gravity.
  
 $$\dot{\mathbf{p}} = \mathbf{v}, \qquad \dot{\mathbf{v}} = \frac{T}{m}\,\mathbf{b}_3(\mathbf{q}) - g\,\mathbf{e}_3, \qquad \mathbf{b}_3(\mathbf{q}) = \mathbf{R}(\mathbf{q})\mathbf{e}_3$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf{p}$, $\mathbf{v}$ | Position and linear velocity, world frame | m, m/s |
+| $T$ | Total thrust | N |
+| $m$ | Mass | kg |
+| $g$ | Gravitational acceleration | m/s² |
+| $\mathbf{q}$ | Orientation quaternion, body to world | none |
+| $\mathbf{R}(\mathbf{q})$ | Rotation matrix, body to world | none |
+| $\mathbf{b}_3(\mathbf{q})$ | Thrust direction in the world frame, the third column of $\mathbf{R}(\mathbf{q})$ | none |
+| $\mathbf{e}_3$ | Unit vector $(0, 0, 1)$ | none |
  
 These describe how six of the thirteen state numbers, position and velocity, evolve in time. Also committed: the inversion giving $T_{\text{req}}$ and $\mathbf{b}_3^{\text{req}}$ from a desired acceleration, the coordinated-tilt relation $a_{\text{lat}} = g\tan\theta$ with its $1/\cos\theta$ thrust cost, and the two tables above. These are (a) the plant's chain orders in the hover linearization, with the dynamic-extension qualification for the nonlinear model, and (b) the injection-point comparison, in which a reference shift leaves the plant chain unchanged and differs only in who computes the input, in preview, and in the closed-loop transfer.
  

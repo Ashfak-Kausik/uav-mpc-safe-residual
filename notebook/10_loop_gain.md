@@ -15,9 +15,19 @@ where $\alpha$ is trust, $L_\Delta$ is the Lipschitz constant of the learned map
 2. How is $L_\Delta$ certified rather than estimated?
 3. Is the bound useful, or does it forbid trust that is in fact safe? The original specification demands this check.
 
+**Symbols of the condition $\alpha\,L_\Delta\,\gamma < 1$.**
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\alpha$ | Trust: the fraction of the learned correction that is applied, 0 to 1 | none |
+| $L_\Delta$ | Lipschitz constant of the learned map: the most its output can change per unit change of its input | none |
+| $\gamma$ | Gain of the closed loop from a correction back to what the map reads | none |
+
 ---
 
 ## 1. The loop, and its scaling
+
+**A note on symbols.** $L$ alone is a window length in samples; with a subscript ($L_\Delta$, $L_N$, $L_i$) it is a Lipschitz constant. $N$ is the network, not the horizon. $G_\theta$ is the closed loop, not the matrices $\mathbf G$ of entries 06 and 09. θ is the mismatch, not the pitch angle. $z$ and $s$ are transform variables.
 
 **Signals.** The correction $\boldsymbol\delta_k \in \mathbb R^4$ shifts position and yaw over the whole horizon (entry 08). The learned map reads $\mathbf y_k = (\mathbf x_{\text{rigid},k}, \mathbf u_{k-1})$: the 12 rigid-body states (position, velocity, tilt, yaw, rates) and the command in flight. Every signal is divided by its acceptable deviation from entry 06 (Bryson scaling), and the correction by $S_\delta = (0.1, 0.1, 0.1\ \text{m}, 0.5\ \text{rad})$. Gains and Lipschitz constants are then dimensionless and measured in the same Euclidean norm, which is what makes their product meaningful.
 
@@ -25,11 +35,33 @@ where $\alpha$ is trust, $L_\Delta$ is the Lipschitz constant of the learned map
 
 **The window (F-3).** A map that reads $L+1$ samples $(\mathbf y_k, \dots, \mathbf y_{k-L})$ sees $[G; z^{-1}G; \dots; z^{-L}G]$. A delay does not change a magnitude at any frequency, so this stacked operator has norm exactly $\sqrt{L+1}\,\|G\|_\infty$ (checked to $10^{-4}$ for $L = 2$). The window costs $\sqrt{L+1}$ in the generic bound. This matters in Section 4.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\boldsymbol\delta_k$ | Correction at step $k$, divided by $S_\delta$ | none |
+| $S_\delta$ | Scale of the correction: 0.1 m for x, y and z, 0.5 rad for yaw | m, rad |
+| $\mathbf y_k$ | Signal the learned map reads at step $k$, scaled (16 numbers) | none |
+| $\mathbf x_{\text{rigid},k}$ | The 12 rigid-body states | mixed |
+| $\mathbf u_{k-1}$ | Command in flight | N |
+| $\theta$ | Mismatch: mass, drag, lag error and delay together | mixed |
+| $G_\theta$ (also $G$) | Closed loop under mismatch $\theta$, from $\boldsymbol\delta$ to $\mathbf y$ | none |
+| $\mapsto$ | "Is mapped to" | — |
+| $L$ | Number of past samples in the window, besides the current one | none |
+| $z^{-1}$ | Delay by one sample | none |
+| $[G; z^{-1}G; \dots]$ | The gains to the current and past samples, stacked | none |
+| $\lVert G\rVert_\infty$ | H∞ norm: the largest gain over all frequencies and input directions | none |
+
 ---
 
 ## 2. A certified H∞ norm
 
 A frequency sweep gives only a lower bound on $\|G\|_\infty$, so it cannot be used to certify. We use the bisection method of Boyd, Balakrishnan and Kabamba (1989) [59]. The discrete system is mapped to continuous time by the bilinear transform $z = (1+s)/(1-s)$, which maps the unit circle onto the imaginary axis and so preserves the H∞ norm. Then $\gamma > \|G\|_\infty$ holds exactly when a Hamiltonian matrix $H(\gamma)$ has no imaginary eigenvalue. Bisection on $\gamma$ returns an upper bound to relative tolerance $10^{-6}$. The eigenvalue test uses a numerical threshold. That threshold is the one place where "certified" means "certified up to floating point", and the sweep cross-checks it: the sweep lies below the certified value, within $10^{-5}$ relative.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $z$ | Discrete-time transform variable; the unit circle holds the real frequencies | none |
+| $s$ | Its continuous-time counterpart after the bilinear map; the imaginary axis holds the frequencies | none |
+| $\gamma$ | Trial value of the norm during the bisection | none |
+| $H(\gamma)$ | Hamiltonian matrix that tests that trial value | mixed |
 
 **Sanity checks against earlier entries.**
 - **Nominal gain to the full read signal: 1.000.** At low frequency a position shift of 0.1 m produces a position change of 0.1 m, which is one deviation unit. The loop adds no amplification.
@@ -47,7 +79,20 @@ A frequency sweep gives only a lower bound on $\|G\|_\infty$, so it cannot be us
 
 The pattern is the one entries 06 and 07 predict. Mass and drag barely change the loop, because the MPC's feedback dominates them. Lag error and delay push the gain up as they approach their cliffs: the loop is close to instability there, so a reference perturbation rings. **We take $\bar\gamma = 13.41$ as the supremum over the admissible set.** This is a grid supremum, not a proven bound over the continuum. The gain is a continuous function of $\theta$ inside the stable set, but it rises steeply near the cliffs, so a grid point is only as good as the margin of Θ to the cliffs (entry 07).
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\lVert G_\theta\rVert_\infty$ | Certified gain for one mismatch | none |
+| $\bar\gamma$ | Largest certified gain over the admissible set's grid, 13.41 | none |
+| Θ | Admissible set of mismatches (entry 07) | — |
+
 **Is the small-gain bound valid, and how loose is it?** For linear corrections $\boldsymbol\delta = \alpha K \mathbf y$ with $\|K\|_2 = 1$, the exact stability boundary $\alpha^\star$ is computed from the eigenvalues and compared with $1/\gamma$:
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $K$ | Gain matrix of a linear test correction, scaled to norm 1 | none |
+| $\lVert K\rVert_2$ | Largest singular value of $K$ | none |
+| $\alpha^\star$ | Exact trust at which the loop loses stability | none |
+| $1/\gamma$ | Trust that the small-gain bound allows for such a $K$ | none |
 
 | set point | $1/\gamma$ | worst rank-one $K$ | tilt feedback | 30 random $K$: min / median |
 |---|---|---|---|---|
@@ -65,11 +110,25 @@ Every exact boundary lies above $1/\gamma$, so the bound is valid. Against the w
 
 **Product of spectral norms.** For a network $W_n\sigma(\dots\sigma(W_1 x))$ with 1-Lipschitz activations (tanh, ReLU), the constant is at most $\prod_i \|W_i\|_2$. This is certified, cheap, and known to be loose. On three random 176-64-64-4 tanh networks the bound exceeds the largest sampled Jacobian norm by 2.5–3.1×.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $W_1, \dots, W_n$ | Weight matrices of the network's layers | none |
+| $\sigma$ | Activation function, applied to each component; not a singular value | — |
+| $x$ | Input of the network | none |
+| $\lVert W_i\rVert_2$ | Spectral norm of layer $i$, its largest singular value | none |
+| $\prod_i$ | Product over all layers | — |
+
 **Spectral normalisation** (Miyato et al., 2018 [48]) divides each layer by its spectral norm during training and scales it to a chosen value. The certified constant is then *set* rather than measured; layers scaled to $0.5^{1/3}$ give exactly 0.5. This is the committed route, because the hard layer needs a number that is known before deployment.
 
 **LipSDP** (Fazlyab et al., 2019 [49]) is tighter, but it needs an SDP solver. That is deferred: the product bound with spectral normalisation is sufficient for the argument below, and Section 5 shows the looseness that matters is elsewhere.
 
 **Ensemble and saturation.** The deployed correction is the ensemble mean, saturated onto a ball (entry 08). The mean of maps with constants $L_i$ has constant at most $\bar L = \frac1M\sum L_i$, and projection onto a convex set is 1-Lipschitz. So the deployed map's constant is at most the members' mean (checked on 2000 random pairs).
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $M$ | Number of networks in the ensemble; not the mixer | none |
+| $L_i$ | Lipschitz constant of member $i$ | none |
+| $\bar L$ | Their mean, which bounds the constant of the deployed map | none |
 
 ---
 
@@ -81,10 +140,30 @@ $$\hat d_k = \frac{v_{z,k} - v_{z,k-L}}{L\,\Delta t} - \frac{1}{L}\sum_{i=1}^{L}
 
 The first term is the measured vertical acceleration; the second is the acceleration the thrust estimates predict. $\kappa = 0.0643$ m per m/s² is the steady altitude correction per unit of acceleration bias, computed from the oracle of entry 08. This map is linear, so its Lipschitz constant is exactly known, and so is its exact stability boundary: the loop augmented with the delay lines is an LTI system whose eigenvalues can be computed.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\hat d_k$ | Estimated vertical acceleration bias at step $k$ (a hat means estimated) | m/s² |
+| $v_{z,k}$, $v_{z,k-L}$ | Vertical velocity now and $L$ samples ago | m/s |
+| $L$ | Window length in samples; $L\,\Delta t$ is its duration | none |
+| $\Delta t$ | Control period | s |
+| $\hat f_{j,k-i}$ | Estimated thrust of rotor $j$, $i$ samples ago, as a deviation from hover | N |
+| $m$ | Mass in the MPC's model | kg |
+| $\delta z_k$ | Altitude correction that the estimator requests | m |
+| $\kappa$ | Altitude correction per unit of acceleration bias, 0.0643 | m per m/s² |
+
 **Three bounds on the trust $\alpha$, with $\varepsilon = 0.1$ margin:**
 - **generic:** $\alpha_{\text{sg}} = (1-\varepsilon)/(L_\Delta\,\gamma_{\text{read}})$, where $\gamma_{\text{read}}$ is the certified gain to exactly the samples the estimator reads (the $\sqrt{\cdot}$ window factor included);
 - **structured:** $\alpha' = (1-\varepsilon)/\|E\,G\|_\infty$, where $E$ is the estimator as an LTI filter and $\|E G\|_\infty$ is the certified gain of the composed loop;
 - **exact:** the first $\alpha$ at which the augmented loop has an eigenvalue on the unit circle.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\varepsilon$ | Safety margin, 0.1 | none |
+| $\alpha_{\text{sg}}$ | Trust allowed by the generic small-gain bound | none |
+| $\gamma_{\text{read}}$ | Certified gain to exactly the samples the estimator reads | none |
+| $\alpha'$ | Trust allowed by the structured bound | none |
+| $E$ | The estimator written as a linear filter over the window | none |
+| $E\,G$ | Loop and filter in series, treated as one system | none |
 
 | window | $L_\Delta$ | generic (nominal / worst) | structured (nominal / worst) | exact (nominal / worst) |
 |---|---|---|---|---|
@@ -102,6 +181,13 @@ The first term is the measured vertical acceleration; the second is the accelera
 
 The bound becomes $\alpha\,L_N\,\sup_\theta\|E G_\theta\|_\infty < 1$. Only the network's nonlinearity is bounded crudely, and it acts on a few features instead of a 176-dimensional window.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $N$ | Low-dimensional network that acts on the filter's outputs | — |
+| $L_N$ | Its certified Lipschitz constant | none |
+| $\sup_\theta$ | Largest value over all mismatches in Θ | — |
+| $\lVert E\,G_\theta\rVert_\infty$ | Certified gain from the correction to the filter's outputs | none |
+
 **Consequence for the window.** The estimator needs $v_{z,k-L}$, a *past state*. The proposal's window $(\mathbf x_k, \mathbf u_{k-L..k-1})$ contains only the current state and past inputs, so it cannot form a residual (measured minus predicted acceleration) at all. **The window must include past states.**
 
 ---
@@ -116,11 +202,36 @@ where $\mathbf w_{\text{nom}}$ is the window along the nominal trajectory.
 - The first term does not depend on the loop's response. It is a **bounded exogenous input**, the bias the correction is meant to inject, bounded by the saturation radius.
 - The second term is bounded pointwise by $\bar\alpha L_N\|E\mathbf e\|$, with $\mathbf e$ the deviation from nominal and $\bar\alpha$ the largest trust the soft layer can command.
 
-A pointwise sector bound is all the small-gain theorem needs. So **$\alpha_k$ may vary with time and state without any Lipschitz condition on $\alpha$ itself** (audit F-4). The closed-loop gain from the exogenous bias to the deviation is then at most
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\Delta\mathbf r_k$ | Deployed reference correction at step $k$ | m, rad |
+| $\alpha_k$ | Trust at step $k$ | none |
+| $N(\cdot)$ | Output of the learned map for a given window | m, rad |
+| $\mathbf w_k$ | Window the map actually reads at step $k$ | mixed |
+| $\mathbf w_{\text{nom}}$ | The same window along the nominal trajectory | mixed |
+| $\mathbf e$ | Deviation of the read signal from its nominal value | none |
+| $\bar\alpha$ | Largest trust the soft layer can command | none |
+| $L_N$, $E$ | Network constant and feature filter from section 5 | none |
 
-$$\frac{\gamma}{1 - \gamma\,\bar\alpha\,L_N}$$
+A pointwise sector bound is all the small-gain theorem needs. So **$\alpha_k$ may vary with time and state without any Lipschitz condition on $\alpha$ itself** (audit F-4). With $\gamma_E = \sup_\theta\|E\,G_\theta\|_\infty$ and $\bar\gamma = \sup_\theta\|G_\theta\|_\infty$, and as long as $\gamma_E\,\bar\alpha\,L_N < 1$, the closed-loop gain from the exogenous bias is then at most
 
-in ISS gain form (audit F-3). This is the quantity the hard layer certifies. **It is a linearised-loop statement:** the nonlinear plant's departure from $G_\theta$ is measured with the oracle in Phase 4 and enters the theorems of entry 14 as a stated assumption.
+$$\underbrace{\frac{\gamma_E}{1 - \gamma_E\,\bar\alpha\,L_N}}_{\text{to } E\mathbf e} \qquad\text{and}\qquad \underbrace{\frac{\bar\gamma}{1 - \gamma_E\,\bar\alpha\,L_N}}_{\text{to } \mathbf e}$$
+
+in ISS gain form (audit F-3). The first bounds the *filtered* deviation $E\mathbf e$, which is what the network reads; the second bounds the full deviation $\mathbf e$. The hard layer certifies the condition they share, $\gamma_E\,\bar\alpha\,L_N < 1$. **It is a linearised-loop statement:** the nonlinear plant's departure from $G_\theta$ is measured with the oracle in Phase 4 and enters the theorems of entry 14 as a stated assumption.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\gamma_E$ | Largest certified gain over Θ from the correction to the filter's outputs, $\sup_\theta\lVert E\,G_\theta\rVert_\infty$ | none |
+| $\bar\gamma$ | Largest certified gain over Θ from the correction to the full read signal, $\sup_\theta\lVert G_\theta\rVert_\infty$ (13.41 on the grid) | none |
+| $E\mathbf e$ | Deviation at the filter's outputs | none |
+| $\mathbf e$ | Deviation of the full read signal | none |
+| $\bar\alpha\,L_N$ | Largest gain of the learned path, from the filter's outputs to the correction | none |
+| $1 - \gamma_E\,\bar\alpha\,L_N$ | What is left of the stability margin; it must stay positive | none |
+| ISS | Input-to-state stability: a bounded input gives a bounded deviation | — |
+
+**Where the two bounds come from.** Let $b$ be the size of the bias. The second term adds at most $\bar\alpha L_N\|E\mathbf e\|$ to the correction, so $\|E\mathbf e\| \le \gamma_E\,(b + \bar\alpha L_N\|E\mathbf e\|)$. Solving for $\|E\mathbf e\|$ gives the first bound. Putting it into $\|\mathbf e\| \le \bar\gamma\,(b + \bar\alpha L_N\|E\mathbf e\|)$ gives the second. Sizes here are signal norms over time (ℓ₂), in the scaled units of section 1. The check script certifies both on the closed loop, for random filters at three set points, and shows that they are sharp: with a filter that reads only 0.2 times the x position and $\gamma_E\,\bar\alpha\,L_N = 0.5$, the gains reach their bounds, 0.4 and 2.0.
+
+**Correction (2026-12-23).** An earlier version gave one bound, $\gamma/(1 - \gamma\,\bar\alpha\,L_N)$, for the gain to "the deviation", without saying which $\gamma$. With the filter in the loop, that formula with $\gamma = \gamma_E$ holds for $E\mathbf e$ only. For $\mathbf e$ the numerator is $\bar\gamma$, which can be much larger. The stability condition is unchanged.
 
 ---
 
@@ -133,7 +244,7 @@ in ISS gain form (audit F-3). This is the quantity the hard layer certifies. **I
 - **Network constant.** Product of spectral norms with spectral normalisation; the ensemble mean and the saturation do not increase it.
 - **The generic bound is nearly vacuous** for a realistic estimator ($\alpha \le 0.25$ against a true boundary of 4.8 or more). The **structured bound** $\alpha L_N \sup_\theta\|E G_\theta\|_\infty < 1$ is valid and allows full trust everywhere tested. The learned map is therefore a fixed LTI feature filter followed by a low-dimensional, spectrally normalised network.
 - **The window includes past states**, not only past inputs.
-- **Gain form:** the bias is an exogenous input, trust is handled as a sector bound with $\bar\alpha$, and there is no Lipschitz condition on $\alpha$.
+- **Gain form:** the bias is an exogenous input, trust is handled as a sector bound with $\bar\alpha$, and there is no Lipschitz condition on $\alpha$. The gain from the bias is bounded separately for the filtered deviation (numerator $\gamma_E$) and the full deviation (numerator $\bar\gamma$); both need $\gamma_E\,\bar\alpha\,L_N < 1$.
 
 **Deferred, noted, not forgotten.**
 - LipSDP for $L_N$ (needs an SDP solver; only worth it if $L_N$ turns out to be the binding factor).

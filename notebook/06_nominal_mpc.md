@@ -34,9 +34,28 @@ Everything in this project is measured against the nominal MPC. Zero trust means
 
 **Heading frame.** The hover linearisation is written at zero yaw. At any other heading $\psi_0$, the same model holds exactly if position and velocity are expressed in the *heading frame*, i.e. rotated by $\mathbf R_z(-\psi_0)$. The check script shows that the Jacobian of the nonlinear model about hover at yaw 0.7, 2.0 and −2.8 rad, written in the heading frame, equals the zero-yaw model to $5\times10^{-7}$. So one LTI model serves every heading, and the MPC rotates its position and velocity inputs into the heading frame of the current yaw.
 
+**A note on symbols.** This entry uses the usual letters of MPC, and several have another meaning elsewhere in the notebook. The tables below give the meaning at each point.
+
+- **$\mathbf R$.** Here it is the input weight of the cost. The rotation matrix appears only as $\mathbf R_z(\cdot)$.
+- **$\mathbf T$.** Bold $\mathbf T$ is the offset weight. It is not the total thrust $T$.
+- **$\boldsymbol\theta$.** Bold $\boldsymbol\theta$ is the artificial steady state. $\delta\theta$ is the pitch deviation.
+- **$h$.** In the weights of section 5 it is the thrust headroom of a rotor. In entry 05 it is the plant step.
+- **$a$.** In sections 7 and 11 it is the lag factor $e^{-\Delta t/\tau_m}$. In entries 01 and 04 it is the moment arm.
+- **$\mathbf s$ and $\mathbf S$.** $\mathbf s$ holds the slacks. $\mathbf S$ is a matrix of the unconstrained law.
+- **$\lVert\mathbf x\rVert_{\mathbf Q}^2$.** Shorthand for the weighted square $\mathbf x^\top\mathbf Q\,\mathbf x$, and likewise for the other weights.
+
 **The delivered thrusts are estimated, not measured.** The Crazyflie has no thrust sensor. The MPC therefore carries its own copy of the lag model, driven by the commands it has sent:
 
 $$\hat{\mathbf f}_{k+1} = e^{-\Delta t/\tau_m}\,\hat{\mathbf f}_k + \big(1 - e^{-\Delta t/\tau_m}\big)\,\mathbf u_k .$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\hat{\mathbf f}_k$ | Controller's estimate of the four delivered thrusts at step $k$, as deviations from hover (a hat means estimated) | N |
+| $\mathbf u_k$ | Commanded thrusts at step $k$, as deviations from hover | N |
+| $k$ | Index of the control period | none |
+| $\Delta t$ | Control period, 10 ms | s |
+| $\tau_m$ | Motor time constant in the model | s |
+| $e^{-\Delta t/\tau_m}$ | Share of the old thrust that remains after one period, 0.857 | none |
 
 With no mismatch this estimate is exact. Under a motor-lag error or an actuation delay it is not, because the true thrusts respond more slowly, or later, than the MPC believes. This is part of how those mismatches act, and every closed-loop analysis below includes it. The rest of the state (position, velocity, attitude, rates) comes from the simulator in this study. On hardware it would come from the state estimator, which is outside the scope of the simulation study (entry 00).
 
@@ -49,6 +68,17 @@ With no mismatch this estimate is exact. Under a motor-lag error or an actuation
 $$\mathbf x_s = \mathbf G\,\boldsymbol\theta, \quad \mathbf u_s = \mathbf 0, \qquad \boldsymbol\theta \in \mathbb R^4,$$
 
 where $\mathbf G$ places $\boldsymbol\theta$ into the position and yaw states.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf x$ | State of the 16-state model, as deviations from hover | mixed |
+| $\mathbf y$ | Tracked outputs $(x, y, z, \psi)$ | m, rad |
+| $\mathbf C$ | Matrix that picks those outputs out of the state | none |
+| $\mathbf r$ | Reference for the tracked outputs | m, rad |
+| $\mathbf x_s$, $\mathbf u_s$ | A steady state and the input that holds it | mixed, N |
+| $\boldsymbol\theta$ | Artificial steady state: a hover position and yaw, chosen by the optimizer | m, rad |
+| $\mathbf G$ | 16 × 4 matrix that turns $\boldsymbol\theta$ into a full state | none |
+| $\mathbb R^4$ | Set of vectors of four real numbers | — |
 
 **MPC for tracking.** Following Limon et al. (Automatica 2008; IEEE TAC 2018), the MPC does not steer to $\mathbf r$ directly. It steers to an **artificial steady state** $\boldsymbol\theta$, which is itself a decision variable, and pays an offset cost for $\boldsymbol\theta \ne \mathbf r$. The point is that a reachable target always exists, whatever the reference does.
 
@@ -69,11 +99,34 @@ A trajectory version would track a full reference trajectory over the horizon, w
 
 The predicted states are eliminated through the exact discrete model, $\mathbf x_{k} = \Phi^k\mathbf x_0 + \sum_{j<k}\Phi^{k-1-j}\Gamma\,\mathbf u_j$.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf z$ | All decision variables stacked | mixed |
+| $\mathbf U$ | All commanded-thrust deviations over the horizon, stacked | N |
+| $N$ | Horizon length in control periods, 20 | none |
+| $\mathbf x_0$ | State at the start of the horizon | mixed |
+| $\mathbf x_k$ | Predicted state $k$ periods ahead | mixed |
+| $\Phi$, $\Gamma$ | Exact ZOH matrices of the model (entry 05); $\Phi^k$ is $\Phi$ applied $k$ times | mixed |
+| $j$ | Index of the earlier inputs that act on $\mathbf x_k$ | none |
+| $s_{\text{tilt}}$, $s_{\text{alt}}$ | Slacks: by how much the tilt and altitude limits are exceeded | rad, m |
+
 **Cost.**
 
 $$J = \sum_{k=0}^{N-1}\Big(\|\mathbf x_k - \mathbf G\boldsymbol\theta\|_{\mathbf Q}^2 + \|\mathbf u_k\|_{\mathbf R}^2\Big) + \|\mathbf x_N - \mathbf G\boldsymbol\theta\|_{\mathbf P}^2 + \|\boldsymbol\theta - \mathbf r\|_{\mathbf T}^2 + \rho_1(s_{\text{tilt}} + s_{\text{alt}}) + \rho_2(s_{\text{tilt}}^2 + s_{\text{alt}}^2).$$
 
 $\mathbf P$ is the solution of the discrete algebraic Riccati equation for $(\Phi, \Gamma, \mathbf Q, \mathbf R)$. It is the terminal cost on the artificial steady state allowed by decision Q2.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $J$ | Cost to be minimised | none |
+| $\mathbf x_k - \mathbf G\boldsymbol\theta$ | Distance of the predicted state from the artificial steady state | mixed |
+| $\mathbf Q$ | State weight (16 × 16) | mixed |
+| $\mathbf R$ | Input weight (4 × 4) | 1/N² |
+| $\mathbf P$ | Terminal weight (16 × 16): the cost of everything after the horizon | mixed |
+| $\mathbf T$ | Offset weight (4 × 4): the price of $\boldsymbol\theta$ differing from $\mathbf r$ | mixed |
+| $\mathbf r$ | Reference | m, rad |
+| $\rho_1$, $\rho_2$ | Linear and quadratic penalties on the slacks | mixed |
+| $s_{\text{tilt}}$, $s_{\text{alt}}$ | Slacks of the two soft constraints | rad, m |
 
 **Hard constraints (inputs only, decision Q2):**
 - Box: $f_{\min} - f_{\text{hover}} \le \mathbf u_k \le f_{\max} - f_{\text{hover}}$, i.e. $[-0.0583,\ +0.0489]$ N per rotor. This is the convex restriction of the firmware's set (entry 01).
@@ -84,11 +137,26 @@ $\mathbf P$ is the solution of the discrete algebraic Riccati equation for $(\Ph
 - Altitude: $z_k \ge z_{\min} - s_{\text{alt}}$, with $z_{\min} = 0$.
 - Slacks: $s \ge 0$.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $f_{\min}$, $f_{\max}$ | Lowest and highest thrust per rotor | N |
+| $f_{\text{hover}}$ | Hover thrust per rotor, $mg/4$ | N |
+| $\delta_{\max}$ | Largest change of a command per control period | N |
+| $\lVert\cdot\rVert_\infty$ | Largest absolute component of a vector | — |
+| $\mathbf u_{-1}$ | Command applied just before the horizon starts | N |
+| $\delta\phi_k$, $\delta\theta_k$ | Predicted roll and pitch deviations | rad |
+| $\phi_{\max}$ | Soft tilt limit, for roll and pitch alike | rad |
+| $z_k$, $z_{\min}$ | Predicted altitude and its soft lower limit | m |
+
 **No terminal set** (decision Q2) and **no disturbance model** (decision Q3).
 
 **Sizes and sparsity.** The condensed QP has **86 variables** (80 inputs, 4 for the steady state, 2 slacks), 86 simple bounds, and **180 general inequality rows** (80 rate, 80 tilt, 20 altitude). Its Hessian is dense, but constant: it does not depend on the state, so it can be factorised offline and stored in flash. The equivalent sparse form has 406 variables and 320 equality rows (the dynamics). Its matrices are block-banded, which is the structure ADMM solvers such as TinyMPC exploit.
 
 **Convexity.** The Hessian is positive definite: its smallest eigenvalue is 200 and its condition number $4.8\times10^3$. So the QP is strictly convex and its minimizer is unique. Positive definiteness follows from $\mathbf R \succ 0$, $\mathbf T \succ 0$ and $\rho_2 > 0$, and is checked numerically.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\succ 0$ | "Is positive definite", for a matrix | — |
 
 **Why one slack per family rather than one per step.** A first version had a slack for every constraint at every step (60 slacks). Almost all of them sat at zero, which made an active-set solver carry about 60 extra active bounds and raised the iteration count. One slack per family softens the constraints in the ∞-norm. This is still an exact penalty: for $\rho_1$ above the largest constraint multiplier, the slack is zero whenever the constraint can be met. It reduces the problem from 144 to 86 variables.
 
@@ -118,6 +186,14 @@ The input weight is $\mathbf R = \mathbf I/h^2$, where $h = \min(f_{\max} - f_{\
 
 The offset weight is $\mathbf T = 100\,\mathbf G^\top\mathbf P\mathbf G$, a hundred times the cost of moving the steady state. The artificial steady state therefore follows the reference closely when the constraints allow, which recovers ordinary LQR tracking in the unconstrained case. It can still lag the reference when constraints bind, which is its purpose.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf I$ | Identity matrix, not the inertia | none |
+| $h$ | Thrust headroom of a rotor about hover, 0.0489; not the plant step | N |
+| $\mathbf R = \mathbf I/h^2$ | Input weight | 1/N² |
+| $\mathbf T$ | Offset weight | mixed |
+| $\mathbf G^\top\mathbf P\mathbf G$ | Terminal cost seen by a shift of the steady state | mixed |
+
 The slack penalties are $\rho_1 = 10^4$ and $\rho_2 = 10^2$. The rate limit $\delta_{\max}$ is a quarter of the thrust range per period: the full range in 40 ms, faster than the motor itself can follow (0.6 $\tau_m$). It bounds command chatter without restricting normal manoeuvres.
 
 The 20° tilt limit keeps the vehicle where the linear model is good. At 20°, $\sin$ differs from its argument by 2 percent and $\cos$ from 1 by 6 percent. It is far inside the 54° coordinated-tilt limit of entry 04.
@@ -132,6 +208,20 @@ $$\boldsymbol\theta^* = \mathbf S\big(\mathbf G^\top\mathbf P\,\mathbf x_0 + \ma
 
 $$\mathbf u_0 = \mathbf K_x\mathbf x_0 + \mathbf K_r\mathbf r, \qquad \mathbf K_x = \mathbf K\big(\mathbf I - \mathbf G\mathbf S\mathbf G^\top\mathbf P\big), \qquad \mathbf K_r = -\mathbf K\mathbf G\mathbf S\mathbf T .$$
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\boldsymbol\theta^*$ | Optimal artificial steady state | m, rad |
+| $\mathbf S$ | Inverse of the 4 × 4 matrix in the minimisation over $\boldsymbol\theta$ | mixed |
+| $\mathbf G$ | Matrix that turns $\boldsymbol\theta$ into a full state | none |
+| $\mathbf P$, $\mathbf T$ | Terminal weight and offset weight | mixed |
+| $\mathbf x_0$, $\mathbf r$ | Current state and reference | mixed |
+| $\mathbf u_0$ | First move of the plan, which is the one applied | N |
+| $\mathbf K$ | LQR gain (4 × 16), with the minus sign included: $\mathbf u = \mathbf K\mathbf x$ | mixed |
+| $\mathbf K_x$ | Gain from the state to the command, after $\boldsymbol\theta$ is optimised out | mixed |
+| $\mathbf K_r$ | Gain from the reference to the command | mixed |
+| $\mathbf I$ | Identity matrix | none |
+| $\partial\mathbf u/\partial\mathbf r$ | Change of the command per change of the reference (used below) | mixed |
+
 On 20 random small states the QP's first move equals this law to $1.6\times10^{-15}$. This is the affine law that Target Result 1 refers to, and the sensitivity $\partial\mathbf u/\partial\mathbf r$ that the realizability ratio needs (entry 09).
 
 **No steady-state offset for constant references, nominally.** At a closed-loop steady state, $\mathbf x = \mathbf G\boldsymbol\theta$ and $\boldsymbol\theta = \mathbf S(\mathbf G^\top\mathbf P\mathbf G\boldsymbol\theta + \mathbf T\mathbf r)$, which gives $\mathbf T\boldsymbol\theta = \mathbf T\mathbf r$, i.e. $\boldsymbol\theta = \mathbf r$. The check confirms a DC gain from $\mathbf r$ to $(x, y, z, \psi)$ equal to the identity. *Under mismatch* there is an offset, because the MPC has no disturbance model. That is the mass prediction below.
@@ -141,6 +231,17 @@ On 20 random small states the QP's first move equals this law to $1.6\times10^{-
 ## 7. Loop transfer functions, crossover and margins
 
 **Where the loop is broken.** The loop is broken at the **plant input**, i.e. the four commanded thrusts. The controller there is the affine law together with its internal lag model: $\mathbf u = (\mathbf I - \mathbf K_{x,f}\mathbf F(z))^{-1}\mathbf K_{x,\text{rigid}}\,\mathbf x_{\text{rigid}}$, where $\mathbf F(z) = (1-a)/(z-a)$ is the lag model's transfer function and $a = e^{-\Delta t/\tau_m}$. Breaking the loop here is what a delay or lag error at the actuators actually perturbs. The loop is expressed in wrench channels (collective, roll, pitch, yaw) through the mixer, where it is almost diagonal at hover. The margins below are single-loop margins, each channel broken with the others closed.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf x_{\text{rigid}}$ | The 12 rigid-body states: position, velocity, attitude, rates | mixed |
+| $\mathbf K_{x,\text{rigid}}$ | Columns of $\mathbf K_x$ that act on those 12 states | mixed |
+| $\mathbf K_{x,f}$ | Columns of $\mathbf K_x$ that act on the four thrust estimates | none |
+| $\mathbf F(z)$ | Transfer function of the internal lag model, from command to estimated thrust | none |
+| $z$ | Variable of the z-transform (a one-period advance), not the altitude | none |
+| $a$ | Lag factor $e^{-\Delta t/\tau_m}$, not the moment arm | none |
+| $\omega_c$ | Crossover frequency, where the loop gain is 1 (table below) | rad/s |
+| PM | Phase margin (table below); in radians when divided by $\omega_c$ | rad |
 
 | Channel | Crossover $\omega_c$ | $\omega_c\,t_{\text{att}}$ | Phase margin | Gain margin | Delay margin $\text{PM}/\omega_c$ |
 |---|---|---|---|---|---|
@@ -214,6 +315,15 @@ The worst case is the open risk. Three mitigations are available:
 - **(a) Apply-on-solve.** The command is applied as soon as it is computed, somewhere between $t_k$ and $t_k + t_{\text{solve}}$. The delay varies from solve to solve (jitter), and the MPC does not model it. Sections 7–10 analyse this case with zero delay.
 - **(b) Fixed one-step computation delay, modelled.** The command computed from the state at $t_k$ is applied at exactly $t_{k+1}$. The MPC knows this. It first predicts the next state with the command already in flight, $\hat{\mathbf x}_{k+1|k} = \Phi\,[\mathbf x_{\text{rigid},k};\ \hat{\mathbf f}_k] + \Gamma\,\mathbf u_{k-1}$, then solves the same QP from $\hat{\mathbf x}_{k+1|k}$. Its thrust estimate is updated with the command actually applied, $\hat{\mathbf f}_{k+1} = a\hat{\mathbf f}_k + (1-a)\mathbf u_{k-1}$. The model is thereby augmented by the four-component command in flight. The QP itself is unchanged.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $t_k$, $t_{\text{solve}}$ | Start of period $k$, and the time one solve takes | s |
+| $\hat{\mathbf x}_{k+1\vert k}$ | State predicted for $t_{k+1}$ from what is known at $t_k$ | mixed |
+| $[\mathbf x_{\text{rigid},k};\ \hat{\mathbf f}_k]$ | Measured rigid-body state stacked on the thrust estimate | mixed |
+| $\mathbf u_{k-1}$ | Command in flight: computed one period earlier, acting now | N |
+| $\Phi$, $\Gamma$ | Exact ZOH matrices | mixed |
+| $a$ | Lag factor $e^{-\Delta t/\tau_m}$ | none |
+
 **Both analysed the same way** (loop broken at the controller output, internal lag model included, discrete time, so the hold is inside the margins):
 
 | | (a) apply-on-solve | (b) one-step delay, modelled |
@@ -231,6 +341,14 @@ The worst case is the open risk. Three mitigations are available:
 **The delay budget.** The loop tolerates a total effective delay, measured against the ideal continuous loop. Everything that delays the loop is paid out of it:
 
 $$\underbrace{D_{\text{inj}} + D_{\text{est}}}_{\text{budget}} \;=\; \underbrace{D_{\text{tot}}}_{\text{tolerable}} - \underbrace{\Delta t/2}_{\text{hold}} - \underbrace{D_{\text{comp}}}_{\text{computation}}.$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $D_{\text{inj}}$ | Injected actuation delay (the study's mismatch) | s |
+| $D_{\text{est}}$ | Latency of the state estimator, zero in simulation | s |
+| $D_{\text{tot}}$ | Total effective delay at which the loop loses stability | s |
+| $\Delta t/2$ | Delay equivalent of the sample-and-hold (entry 05) | s |
+| $D_{\text{comp}}$ | Computation delay | s |
 
 - **(a)** $D_{\text{tot}}$ = 30.4 ms. The computation delay is unmodelled and can reach the worst-case solve time. With the estimated 9 ms, the budget is **16.4 ms − $D_{\text{est}}$**. Two caveats make this optimistic. The 9 ms figure is itself an estimate. And a time-varying jitter is in general harder on a loop than a fixed delay of the same size, which the fixed-delay analysis does not capture.
 - **(b)** $D_{\text{tot}}$ = 39.6 ms (5 ms hold + 10 ms modelled computation + 24.6 ms). The computation delay is modelled, so it costs nothing extra as long as every solve finishes within one period. The budget is **24.6 ms − $D_{\text{est}}$**.

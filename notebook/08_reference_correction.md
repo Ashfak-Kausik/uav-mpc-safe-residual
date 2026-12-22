@@ -14,13 +14,31 @@ The proposal maps a predicted mismatch to "the reference offset that cancels it 
 
 The single most important distinction for this project is not *what* a correction is for, but *what it depends on*.
 
+**A note on symbols.** Four letters change meaning in this entry. $\mathbf S$ is the response matrix of the oracle (in entry 06, a matrix of the unconstrained law). $T$ in section 3 is the closed loop's reference-to-output gain, not a thrust. λ is the oracle's regularisation weight, not an eigenvalue. $\mathbf R$ is the input weight of the cost, as in entry 06.
+
 **A feedforward correction** $\Delta r_k$ depends only on time, the planned reference, and slowly varying parameters (a mass, a drag coefficient, a delay), but **not on the measured state**. It enters the closed loop as an exogenous input. The closed loop's dynamics, and therefore its eigenvalues, are unchanged. Formally, with closed-loop state $\mathbf z_k$,
 
 $$\mathbf z_{k+1} = \mathbf A_{\text{cl}}\,\mathbf z_k + \mathbf B_r\,(\text{plan} + \Delta r)_k ,$$
 
 and $\mathbf A_{\text{cl}}$ does not contain $\Delta r$. So a feedforward correction **cannot create or remove a stability cliff**. It changes tracking, nothing else. The check confirms this directly: the response to an initial perturbation is identical, to machine precision, with and without an arbitrary feedforward correction.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf z_k$ | State of the whole closed loop at step $k$: plant, thrust estimate and commands in flight | mixed |
+| $\mathbf A_{\text{cl}}$ | Closed-loop matrix; its eigenvalues decide stability | mixed |
+| $\mathbf B_r$ | Matrix through which the reference enters the loop | mixed |
+| plan | Planned reference trajectory | m, rad |
+| $\Delta r$, $\Delta r_k$ | Correction added to the reference, at step $k$ | m, rad |
+
 **A feedback correction** depends on the measured or estimated state. Take a linear one, $\Delta r_k = \mathbf K_c\,\mathbf x_{\text{rigid},k}$, applied as a constant shift over the horizon. The MPC's input then gains a term $\mathbf F_{\text{pos}}^{\Sigma}\mathbf K_c\,\mathbf x_k$, where $\mathbf F_{\text{pos}}^{\Sigma}$ is the gain of a horizon-constant position shift. The closed-loop matrix becomes $\mathbf A_{\text{cl}}(\mathbf K_c)$. **A feedback correction adds a loop, so it moves the cliffs, in either direction.** How much depends sharply on which state it feeds back. The delay cliff of the trajectory law is 24.6 ms; under three forms of feedback correction:
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf K_c$ | Gain of the feedback correction, from state to reference shift | mixed |
+| $\mathbf x_{\text{rigid},k}$ | The 12 rigid-body states at step $k$ (written $\mathbf x_k$ after that) | mixed |
+| $\mathbf F_{\text{pos}}^{\Sigma}$ | Gain from a reference shift, held over the whole horizon, to the MPC's command | N/m, N/rad |
+| $\mathbf A_{\text{cl}}(\mathbf K_c)$ | Closed-loop matrix, which now depends on the correction's gain | mixed |
+| $c$ | Lead of the velocity correction, in control periods (table below) | none |
 
 | Feedback correction $\Delta r = \mathbf K_c\mathbf x$ | Gain | Delay cliff |
 |---|---|---|
@@ -52,7 +70,28 @@ Velocity and position feedback act on the slow outer loop and hardly matter. **T
 | delivered thrusts $\mathbf f = \mathbf M^{-1}(m\ddot z,\ -I_{xx}y^{(4)}/g,\ I_{yy}x^{(4)}/g,\ I_{zz}\ddot\psi)$ | $\mathbf r^{(4)}$ |
 | commanded thrusts $\mathbf u_{\text{ref}} = \mathbf f + \tau_m\dot{\mathbf f}$ (inverts the motor lag) | $\mathbf r^{(5)}$ |
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf r$, $\dot{\mathbf r}$, $\dots$, $\mathbf r^{(5)}$ | Planned position and yaw, and their time derivatives up to the fifth | m, rad, per sⁿ |
+| $\ddot x$, $\dddot x$, $x^{(4)}$ | Second, third and fourth time derivative of $x$ (same for y and z) | m/s², m/s³, m/s⁴ |
+| $\omega_x$, $\omega_y$ | Roll and pitch rates | rad/s |
+| $I_{xx}$, $I_{yy}$, $I_{zz}$ | Moments of inertia about the body axes | kg·m² |
+| $\ddot\psi$ | Yaw angular acceleration | rad/s² |
+| $\mathbf M^{-1}$ | Inverse mixer: wrench to rotor thrusts (entry 01) | 1 and 1/m |
+| $\mathbf f$, $\dot{\mathbf f}$ | Delivered thrusts that the plan needs, as deviations from hover, and their rate | N, N/s |
+| $\tau_m$ | Motor time constant | s |
+| $\mathbf u_{\text{ref}}$ | Commanded thrusts that produce $\mathbf f$ through the lag | N |
+
 The cost becomes $\sum\|\mathbf x_k - \boldsymbol\xi_k\|_{\mathbf Q}^2 + \|\mathbf u_k - \mathbf u_{\text{ref},k}\|_{\mathbf R}^2 + \|\mathbf x_N - \boldsymbol\xi_N\|_{\mathbf P}^2$. The constraints, horizon, weights and implementation (b) are as in entry 06. The artificial steady state of MPC for tracking is dropped. Its purpose was feasibility under reference changes with a terminal set, and decision Q2 already makes feasibility trivial without one.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf x_k$, $\mathbf u_k$ | Predicted state and command, $k$ periods ahead | mixed, N |
+| $\boldsymbol\xi_k$ | State reference at that step, built from the table above | mixed |
+| $\mathbf u_{\text{ref},k}$ | Input reference at that step | N |
+| $\mathbf Q$, $\mathbf R$, $\mathbf P$ | State, input and terminal weights of entry 06 | mixed |
+| $N$ | Horizon length in control periods, 20 | none |
+| $\lVert\mathbf x\rVert_{\mathbf Q}^2$ | Weighted square, $\mathbf x^\top\mathbf Q\,\mathbf x$ | none |
 
 **Properties** (checked):
 - The feedback part of the unconstrained law is exactly the LQR gain $\mathbf K$ (difference $10^{-13}$).
@@ -76,9 +115,26 @@ This also matters for entry 09: a correction must not be able to reach the actua
 
 $$\Delta\mathbf r^\star = \arg\min_{\Delta\mathbf r}\ \|\mathbf y_0 + \mathbf S\Delta\mathbf r - \mathbf r_{\text{des}}\|^2 + \lambda\|\Delta\mathbf r\|^2 = (\mathbf S^\top\mathbf S + \lambda\mathbf I)^{-1}\mathbf S^\top(\mathbf r_{\text{des}} - \mathbf y_0).$$
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\Delta\mathbf r$ | Position corrections at every sample of the window, stacked | m |
+| $\Delta\mathbf r^\star$ | The oracle: the best such correction | m |
+| $\arg\min$ | "The value that minimises" | — |
+| $\mathbf y$, $\mathbf y_0$ | Position over the window with the correction, and without it | m |
+| $\mathbf S$ | Response matrix: how each correction sample moves each output sample | none |
+| $\mathbf r_{\text{des}}$ | Desired position over the window (the plan) | m |
+| $\lambda$ | Regularisation weight, 0.01: the price of a large correction | none |
+| $\mathbf I$ | Identity matrix | none |
+
 Corrections are allowed from the first full window to 0.5 s before the end, since a correction's effect after the window would go unscored.
 
 **The choice $\lambda = 0.01$.** Both terms are in metres, so λ is dimensionless. In the frequency domain the solution inverts the closed loop's reference-to-output gain $T$ only where $|T|^2 \gtrsim \lambda$, i.e. where $|T| \ge 0.1$ (−20 dB). Above the loop's bandwidth, where $|T| \to 0$, the oracle does not try to invert a gain it cannot use. That would demand huge corrections for negligible benefit, and would leave the realizable region that entry 09 measures. A side effect, visible below: steady corrections come out scaled by $1/(1+\lambda) = 0.99$.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $T$ | Closed loop's reference-to-output gain at a given frequency; not a thrust | none |
+| $\lvert T\rvert \gtrsim 0.1$ | Region where the loop still responds enough for a correction to be worthwhile | none |
+| $1/(1+\lambda)$ | Factor by which steady corrections come out small, 0.99 | none |
 
 **(a) Mass and drag: the oracle is the steady-state offset of the proposal.**
 - **Mass:** for a 20 percent mass error on a hover set-point, the oracle is a constant altitude shift of **104.03 mm**. That is exactly the steady offset (105.07 mm) divided by $1+\lambda$, to $10^{-5}$ mm.
@@ -92,6 +148,14 @@ For mismatches with a steady-state effect, the proposal's map Γ is therefore th
 - **Not an advance.** The best pure time advance $\mathbf r(t+\tau) - \mathbf r(t)$ fits it with $\tau = 1$ ms, not 20 ms, and leaves 85 percent of it unexplained.
 - **Not a single derivative.** No single derivative of the plan explains it ($R^2 \le 0.56$). Jointly, the plan's first to fifth derivatives explain 95 percent ($R^2 = 0.948$).
 - **Small, and linear in $D$.** Its peak is 1.45 mm at 10 ms and 2.96 mm at 20 ms, and it is **5.6 times smaller** than a naive advance $D\,v_{\max} = 16.6$ mm.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $D$ | Injected delay | s |
+| $\tau$ | Time advance of the reference that is being fitted; not a torque or a motor constant | s |
+| $\mathbf r(t+\tau) - \mathbf r(t)$ | Correction that such an advance would give | m |
+| $R^2$ | Share of the oracle's variation that the fit explains; not a weight | none |
+| $v_{\max}$ | Highest speed on the trajectory | m/s |
 
 The reason: the flatness feedforward and the feedback loop already absorb most of a delay's effect on a smooth trajectory. A delay of 20 ms costs only 0.68 mm RMS on the figure-8. What remains is a small, filtered, multi-derivative correction, not a time shift. **Delay hurts this loop through its stability margin, not through its tracking error.** A learned delay correction therefore has little tracking to gain and loop-gain risk to carry, which is a direct input to the supervisor's trust policy.
 

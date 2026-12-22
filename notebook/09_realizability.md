@@ -25,15 +25,44 @@ At each solve, write every inequality row of the QP (entry 06), with the slacks 
 
 That is **420 rows**.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf U$ | The 80 predicted commands (4 rotors × 20 steps), stacked, as deviations from hover | N |
+| $\mathbf G$ | Matrix with one row per inequality; not the steady-state matrix of entry 06 | mixed |
+| $\mathbf h$ | Bounds of those rows, which depend on the current state and command | mixed |
+| $\mathbf x_0$ | State at the start of the horizon | mixed |
+| $\mathbf u_{-1}$ | Command in flight | N |
+| $\phi_k$, $\theta_k$, $z_k$ | Predicted roll, pitch and altitude at step $k$ | rad, rad, m |
+| $N$ | Horizon length in control periods, 20 | none |
+
 A reference correction $\Delta\mathbf R$ (the position and yaw shift over the horizon, entry 08) requests the change of the predicted inputs
 
 $$\delta\mathbf U = \frac{\partial\mathbf U^{\text{aff}}}{\partial\Delta\mathbf R}\,\Delta\mathbf R ,$$
 
 where $\mathbf U^{\text{aff}} = -\mathbf H_U^{-1}\mathbf f(\mathbf x_0, \text{plan} + \Delta\mathbf R)$ is the unconstrained minimiser. Because the MPC is linear and time-invariant, this sensitivity is **one constant matrix** (80 × 84), computed offline. The proposal's "sensitivity about hover" is therefore not an approximation here: it is the sensitivity at every state.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\Delta\mathbf R$ | Reference correction: position and yaw shifts at the 21 horizon samples, stacked (84 numbers); not a weight or a rotation | m, rad |
+| $\delta\mathbf U$ | Change of the predicted commands that the correction asks for | N |
+| $\mathbf U^{\text{aff}}$ | Commands of the MPC if it had no constraints | N |
+| $\partial\mathbf U^{\text{aff}}/\partial\Delta\mathbf R$ | Sensitivity: change of the commands per unit of correction (80 × 84) | N/m, N/rad |
+| $\mathbf H_U$ | Hessian of the QP with respect to $\mathbf U$ | 1/N² |
+| $\mathbf f(\cdot)$ | Linear term of the QP's cost; not the rotor thrusts | 1/N |
+| plan | Planned reference over the horizon | mixed |
+
 **The realizability ratio** is the largest fraction of the request that keeps every row satisfied:
 
 $$r_H = \max\{\beta \in [0,1] : \mathbf G(\mathbf U^\star + \beta\,\delta\mathbf U) \le \mathbf h\} = \min\Big(1,\ \min_{i:\ \mathbf g_i^\top\delta\mathbf U > 0}\frac{h_i - \mathbf g_i^\top\mathbf U^\star}{\mathbf g_i^\top\delta\mathbf U}\Big),$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $r_H$ | Realizability ratio: the fraction of the request that violates no row | none |
+| $\beta$ | Trial fraction of the correction, from 0 to 1 | none |
+| $\mathbf U^\star$ | Current solution of the QP | N |
+| $\mathbf g_i^\top$, $h_i$ | Row $i$ of $\mathbf G$, and its bound | mixed |
+| $h_i - \mathbf g_i^\top\mathbf U^\star$ | Room left in row $i$ | mixed |
+| $\mathbf g_i^\top\delta\mathbf U$ | How much of that room the full correction uses; only rows where it is positive matter | mixed |
 
 with $\mathbf U^\star$ the QP's current solution.
 - A row already at its bound that the correction pushes further gives $r_H = 0$. A rotor at its ceiling asked for more thrust is exactly that case (checked).
@@ -44,6 +73,15 @@ with $\mathbf U^\star$ the QP's current solution.
 ## 2. Target Result 1, and its proof
 
 **Statement.** Consider the MPC at one solve, with state $\mathbf x_0$, command in flight $\mathbf u_{-1}$, and reference window $\mathbf F$ (plan plus any correction). Suppose that at $\mathbf F$ no row of the QP is active, i.e. the unconstrained minimiser $\mathbf U^{\text{aff}}(\mathbf F)$ satisfies all 420 rows strictly. Then, for every $\beta \in [0, r_H]$, the MPC's solution at $\mathbf F + \beta\,\Delta\mathbf F$ is the affine law $\mathbf U^{\text{aff}}(\mathbf F + \beta\,\Delta\mathbf F)$, with both slacks zero. **The correction is transmitted in full, and the applied command is affine in β.**
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf F$ | Reference window: the plan over the horizon plus any correction; not a force | mixed |
+| $\Delta\mathbf F$ | Change of that window made by the requested correction | mixed |
+| $\mathbf U^{\text{aff}}(\mathbf F)$ | Unconstrained commands for that window | N |
+| $\beta$ | Fraction of the correction applied | none |
+| $\mathbf s$ | The two slacks of the soft constraints | rad, m |
+| $\rho_1$ | Linear penalty on the slacks (entry 06) | mixed |
 
 **Proof.** The QP is strictly convex (entry 06), so a point satisfying its KKT conditions is its unique minimiser. Take the candidate $\mathbf U = \mathbf U^{\text{aff}}(\mathbf F + \beta\Delta\mathbf F)$, $\mathbf s = \mathbf 0$, with every row multiplier zero. Then:
 - **Stationarity in $\mathbf U$** holds by definition of the affine minimiser.
@@ -70,6 +108,13 @@ The region with **no active constraint** is the set of parameters where the unco
 
 **When constraints are already active.** The MPC is then in a different critical region, with a different affine law. The exact transmission ratio is the distance to the boundary of *that* region, computed from the KKT sensitivity of the current active set: how the solution and the active multipliers move with β. We call it $r_{\text{PWA}}$. It ends where an inactive row becomes active or an active multiplier reaches zero. It is exact for the QP, but it requires the active set and a solve with it.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $r_{\text{PWA}}$ | Exact transmission ratio: the fraction up to which the QP keeps its current affine law | none |
+| active row | Inequality met with equality at the current solution | — |
+| multiplier | Force with which an active row holds the solution back; zero or positive at the optimum | mixed |
+| critical region | Set of parameters that share one active set, and so one affine law | — |
+
 **The degenerate case: a row active with a zero multiplier** (added 2026-12-22). Such a row is *weakly* active: the solution touches it without being held by it. The current parameter then lies on the boundary between two critical regions, one with the row active and one without, and the active set alone does not say which law applies next. A plain computation reads the sign of a multiplier that is zero up to rounding, and returns either 0 or the full distance by chance. The direction of the correction decides instead:
 
 > **Directional rule.** If an active row has a multiplier below $10^{-5}$ and the correction would make it negative, release the row and recompute the sensitivity. Repeat until no such row is left. Then compute the exit distance as before.
@@ -83,6 +128,12 @@ Returning 0 in this case would be cautious but not exact: the QP does follow one
 Two exact references:
 - **$r_{\text{PWA}}$**: the largest fraction transmitted without changing the MPC's active set, the exact answer to "how much passes through unchanged".
 - **$r_{\text{LP}}$**: the largest fraction of the requested *position* change over the horizon that *any* admissible input sequence could deliver. This is a linear program over all input sequences and the physical answer to "how much can the rotors do". It is written around the ratio-test candidate, so $r_{\text{LP}} \ge r_H$ whenever the current solution is feasible.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $r_{\text{LP}}$ | Physical ratio: the largest fraction of the position change that any allowed input sequence can deliver | none |
+| $r_{\text{PWA}}$ | Exact transmission ratio of the MPC as it is | none |
+| $r_H$ | Ratio test of section 1 | none |
 
 A first, naive formulation of the LP returned wrong optima: β ≈ 0 where the ratio test's candidate was strictly feasible, because of poor conditioning. Rewriting it in the null space of the output equality, with normalised rows, removed the problem; every LP in the study now solves.
 
@@ -123,6 +174,12 @@ What this shows:
 - the box and rate rows cost $O(Nm)$: 640 multiply-accumulates;
 - the tilt and altitude rows need the predicted states, $O(N^2 m)$: 9600 multiply-accumulates;
 - at most 420 divisions.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $O(\cdot)$ | Order of growth of the operation count | — |
+| $N$ | Horizon length, 20 | none |
+| $m$ | Number of inputs, 4; not the mass | none |
 
 **On board this is an estimate, not a measurement.** At about one multiply-accumulate per cycle at 168 MHz, it is of order 0.1 ms, against a 10 ms period. $r_{\text{PWA}}$ needs a solve with the current active set's KKT matrix. An active-set solver such as DAQP keeps a factorisation of exactly that matrix, so the cost should be of the order of one solver iteration; that is unmeasured.
 

@@ -55,6 +55,14 @@ The extra number is not free, and it costs us in two specific ways that we must 
 **Consequence 2: double cover.** The quaternions **q** and **−q** represent the *same physical rotation*. The map from quaternions to orientations is two-to-one. This is not a curiosity; it has three concrete effects on our project:
  
 - **Attitude error must not be computed as a plain difference.** For a desired attitude $\mathbf{q}_d$ and an actual attitude $\mathbf{q}$, the naive cost $\|\mathbf{q} - \mathbf{q}_d\|^2$ is wrong: it can be large when the two describe the *same* orientation with opposite signs, which would make the controller command a full rotation to fix an error that does not exist. The correct forms are either the sign-corrected error quaternion $\mathbf{q}_e = \mathbf{q}_d^{-1} \otimes \mathbf{q}$, with its vector part used as the error and its scalar part's sign used to pick the short way around, or the sign-invariant scalar cost $1 - |\mathbf{q}_d \cdot \mathbf{q}|$. We commit to using a sign-corrected error and will state which form the MPC cost uses when we build it.
+
+  | Symbol | Meaning | Units |
+  |---|---|---|
+  | $\mathbf{q}$, $\mathbf{q}_d$ | Actual and desired attitude | none |
+  | $\mathbf{q}_d^{-1}$ | Inverse rotation; for a unit quaternion, the vector part changes sign | none |
+  | $\mathbf{q}_e$ | Error quaternion: the rotation from desired to actual attitude | none |
+  | $\mathbf{q}_d\cdot\mathbf{q}$ | Dot product of the two as four-vectors; its size is 1 when the attitudes agree | none |
+
 - **The learned residual sees a discontinuous input unless we canonicalise.** If the quaternion is a feature of the network, a trajectory that passes through a sign flip presents the network with a jump in input while nothing physical happened. We therefore **canonicalise the sign**, enforcing q₀ ≥ 0 on every logged and every fed quaternion, so that the representation is single-valued wherever it can be.
 - **Interpolation and averaging of quaternions require the same care**, which matters if we ever average across an ensemble or interpolate a reference attitude.
 ---
@@ -72,9 +80,21 @@ $$
 \end{bmatrix}
 $$
  
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf{R}(\mathbf{q})$ | Rotation matrix; turns body-frame vectors into world-frame ones | none |
+| $q_0$ | Scalar part of the quaternion, $\cos$ of half the rotation angle | none |
+| $q_1, q_2, q_3$ | Vector part: the rotation axis times $\sin$ of half the angle | none |
+
 Reading off the third column gives the quantity entry 02 cares about most:
  
 $$\mathbf{b}_3(\mathbf{q}) = \mathbf{R}(\mathbf{q})\mathbf{e}_3 = \begin{bmatrix} 2(q_1 q_3 + q_0 q_2) \\ 2(q_2 q_3 - q_0 q_1) \\ 1 - 2(q_1^2 + q_2^2) \end{bmatrix}$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf{b}_3(\mathbf{q})$ | Thrust direction: the body z axis in the world frame | none |
+| $\mathbf{e}_3$ | Unit vector $(0, 0, 1)$, here body z | none |
+| $q_0, \dots, q_3$ | Quaternion components, scalar part first | none |
  
 Note that $\mathbf{b}_3$ does not depend on rotation about the thrust axis itself, which is the algebraic statement of entry 02's observation that yaw is free as far as translation is concerned.
  
@@ -92,6 +112,15 @@ $$\dot{\mathbf{q}} = \tfrac{1}{2}\, \mathbf{q} \otimes \begin{bmatrix} 0 \\ \bol
  
 where the angular velocity ω is written as a quaternion with zero scalar part and multiplied by q using quaternion multiplication. The one half factor traces back to the half-angle in the quaternion's own definition, q₀ = cos(θ/2): the quaternion advances at half the rate of the rotation it encodes. The order of multiplication, q on the *left*, is what encodes that ω is a body-frame quantity; a world-frame ω would multiply from the other side. Together these two details make the update respect the unit norm constraint, keeping q a valid rotation as it evolves. Conceptually it plays the identical role to position changing at the rate of velocity; it simply lives in quaternion algebra because that is the language orientation is written in.
  
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\dot{\mathbf{q}}$ | Rate of change of the orientation quaternion | 1/s |
+| $\mathbf{q}$ | Orientation quaternion, body to world, scalar part first | none |
+| $\otimes$ | Quaternion (Hamilton) product; the order matters | — |
+| $\boldsymbol{\omega}$ | Body angular velocity $(\omega_x, \omega_y, \omega_z)$, about the body axes | rad/s |
+| $(0, \boldsymbol{\omega})$ | The same vector written as a quaternion with zero scalar part | rad/s |
+| $\tfrac12$ | Comes from the half-angle in the quaternion's definition | none |
+
 **Sanity check (frozen).** If the drone is not rotating, ω = 0, then the bracket is the zero quaternion and q̇ = 0, so the orientation stays frozen. This matches intuition: no rotation rate means no change in which way the drone points.
  
 **Sanity check (norm preservation).** Because q̇ is orthogonal to q under this update, the derivative of $\|\mathbf{q}\|^2$ is zero: the norm is conserved in continuous time. This is the property that renormalisation is repairing numerically, not imposing artificially.
@@ -100,6 +129,14 @@ where the angular velocity ω is written as a quaternion with zero scalar part a
  
 $$\mathbf{b}_3 \to \begin{bmatrix} \sin\theta \\ 0 \\ \cos\theta \end{bmatrix}, \qquad \mathbf{R}\mathbf{e}_1 \to \begin{bmatrix} \cos\theta \\ 0 \\ -\sin\theta \end{bmatrix}$$
  
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\theta$ | Angle turned about body y: 1 rad/s held for $\theta$ seconds | rad |
+| $\mathbf{b}_3$ | Thrust direction, world frame | none |
+| $\mathbf{e}_1$ | Unit vector $(1, 0, 0)$, here body x | none |
+| $\mathbf{R}\mathbf{e}_1$ | Direction of the nose, world frame | none |
+| $\to$ | "Must come out as" | — |
+
 that is, the thrust axis tilts toward positive world x while the nose drops, which is entry 02's nose-down positive pitch. **We have run this check and it passes**: at θ = 0.3 rad the integration gives a nose direction of (0.9553, 0, −0.2955) and a thrust direction of (0.2955, 0, 0.9553), matching cos and sin of 0.3 to integration tolerance, with orthogonality error at the level of machine epsilon. Any future edit to R(q), to the quaternion product, or to the multiplication order must re-pass this test.
  
 ---
@@ -113,6 +150,17 @@ $$\mathbf{I}\, \dot{\boldsymbol{\omega}} = \boldsymbol{\tau} - \boldsymbol{\omeg
 or, solved for the rate we integrate:
  
 $$\dot{\boldsymbol{\omega}} = \mathbf{I}^{-1}\big(\boldsymbol{\tau} - \boldsymbol{\omega} \times (\mathbf{I}\, \boldsymbol{\omega})\big)$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\boldsymbol{\omega}$ | Body angular velocity | rad/s |
+| $\dot{\boldsymbol{\omega}}$ | Angular acceleration, body frame | rad/s² |
+| $\mathbf{I}$ | Inertia tensor about the centre of mass, body frame; not the identity matrix | kg·m² |
+| $\mathbf{I}^{-1}$ | Its inverse | 1/(kg·m²) |
+| $\boldsymbol{\tau}$ | Body torque $(\tau_x, \tau_y, \tau_z)$ from the rotors | N·m |
+| $\mathbf{I}\,\boldsymbol{\omega}$ | Angular momentum, body frame | kg·m²/s |
+| $\times$ | Vector cross product | — |
+| $\boldsymbol{\omega} \times (\mathbf{I}\,\boldsymbol{\omega})$ | Gyroscopic term: how existing spin couples the axes | N·m |
  
 Three points deserve full attention here.
  
@@ -129,6 +177,13 @@ Three points deserve full attention here.
 This check is useful for catching a wrong inertia or a sloppy integrator. **It cannot detect a wrong sign of the gyroscopic term.** The same argument goes through with the sign flipped, $\mathbf{I}\dot{\boldsymbol\omega} = +\boldsymbol{\omega}\times\mathbf{I}\boldsymbol{\omega}$: the cross product is still orthogonal to ω and to Iω, so energy and $\|\mathbf{I}\boldsymbol\omega\|$ are still conserved. An earlier version of this entry called energy "the sharpest" test of the sign. That was wrong, and [checks/check_03_rotational.py](checks/check_03_rotational.py) shows it: with the flipped sign, the energy drift over 4 s is of order 10⁻¹⁵.
 
 **Sanity check (angular momentum vector, the one that does detect the sign).** In torque-free motion the angular momentum is constant *as a vector in the inertial frame*: $\mathbf{L}_W = \mathbf{R}\,\mathbf{I}\boldsymbol{\omega}$ does not change. Differentiating, with $\dot{\mathbf{R}} = \mathbf{R}[\boldsymbol\omega]_\times$, gives $\dot{\mathbf{L}}_W = \mathbf{R}\big(\boldsymbol\omega\times\mathbf{I}\boldsymbol\omega + \mathbf{I}\dot{\boldsymbol\omega}\big)$. This is zero exactly when $\mathbf{I}\dot{\boldsymbol\omega} = -\boldsymbol\omega\times\mathbf{I}\boldsymbol\omega$, i.e. only for the correct sign. With the flipped sign it equals $2\mathbf{R}(\boldsymbol\omega\times\mathbf{I}\boldsymbol\omega) \ne 0$. The check script shows the difference: the world-frame vector drifts by 12 percent in 4 s with the flipped sign and stays constant to 10⁻¹⁴ with the correct one. The vector must be compared component by component. Its magnitude equals $\|\mathbf{I}\boldsymbol\omega\|$ because R is orthogonal, so the magnitude is blind to the sign as well.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf{L}_W$ | Angular momentum vector in the world frame | kg·m²/s |
+| $\mathbf{R}$, $\dot{\mathbf{R}}$ | Rotation matrix (body to world) and its time derivative | none, 1/s |
+| $[\boldsymbol\omega]_\times$ | Cross-product matrix: $[\boldsymbol\omega]_\times\mathbf{a} = \boldsymbol\omega\times\mathbf{a}$ for any vector $\mathbf{a}$ | rad/s |
+| $\tfrac12\boldsymbol\omega^\top\mathbf{I}\boldsymbol\omega$ | Rotational kinetic energy (the check before this one) | J |
  
 ---
  
@@ -147,6 +202,22 @@ $$
  
 subject to the algebraic constraint $\|\mathbf{q}\| = 1$, and driven by $(T, \boldsymbol{\tau}) = \mathbf{M}\mathbf{f}$, where $\mathbf{f}$ is the vector of *delivered* rotor thrusts. Entry 01 adds the actuator state that the nominal model carries on top of these thirteen: $\tau_m\dot{\mathbf f} = \mathbf f^{\text{cmd}} - \mathbf f$, with the commanded thrusts as the input and the per-rotor admissible set $f_{\min} \le f^{\text{cmd}}_i \le f_{\max}$. The nominal model therefore has 17 states. The plant adds a delay buffer that the model does not have (entry 07).
  
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf{p}$ | Position, world frame | m |
+| $\mathbf{v}$ | Linear velocity, world frame | m/s |
+| $\mathbf{q}$ | Orientation quaternion, body to world, with $\lVert\mathbf{q}\rVert = 1$ | none |
+| $\boldsymbol{\omega}$ | Body angular velocity | rad/s |
+| $T$ | Total thrust along body z | N |
+| $\boldsymbol{\tau}$ | Body torque | N·m |
+| $m$, $g$ | Mass and gravitational acceleration | kg, m/s² |
+| $\mathbf{R}(\mathbf{q})\mathbf{e}_3$ | Thrust direction in the world frame, also written $\mathbf{b}_3$ | none |
+| $\mathbf{I}$ | Inertia tensor, body frame | kg·m² |
+| $\mathbf{M}$ | Mixer: rotor thrusts to $(T, \boldsymbol\tau)$ (entry 01) | 1 and m |
+| $\mathbf{f}$, $\mathbf{f}^{\text{cmd}}$ | Delivered and commanded rotor thrusts, four each | N |
+| $\tau_m$ | Motor time constant; not a torque | s |
+| $f_{\min}$, $f_{\max}$ | Lowest and highest thrust a rotor may be commanded | N |
+
 The first two lines evolve position and velocity in the world frame; the last two evolve orientation and angular velocity, with orientation carried by the quaternion and rotation resolved in the body frame. Everything on the right hand side is either a state or an input, which is exactly the property we need: given the current state and the four rotor thrusts, we can compute every rate and integrate the state forward.
  
 **Reading the cascade, which is the point of the whole exercise.** Trace the path from what we command to lateral position, bottom line upward. The rotor thrusts set τ, which drives ω̇; ω drives q̇; q sets $\mathbf{b}_3$; $\mathbf{b}_3$ times T over m sets v̇; v sets ṗ. That is four links from τ to horizontal position, and two from T to vertical position, which is exactly the chain-order table entry 02 tabulated, now visible as the literal structure of the equations rather than as a differentiation count. The motor lag adds one more link in front of all of them, from commanded to delivered thrust. Every one of those four links carries its own bound: τ is confined to entry 01's polytope, ω is bounded by rate limits, tilt is bounded by the thrust-to-weight ratio through entry 02's $1/\cos\theta$ cost. **Realizability, when we come to define it formally, is the question of whether a requested correction survives the whole cascade within the horizon that matters, and this system of four lines is the object that question is asked about.**
