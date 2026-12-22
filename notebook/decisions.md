@@ -221,7 +221,7 @@ The hypothesis was that the controller's open-loop thrust estimate lags the true
 - **Network constant.** Product of layer spectral norms with spectral normalisation, so the constant is set before deployment. The ensemble mean and the saturation do not increase it. LipSDP is deferred.
 - **The generic bound is nearly vacuous.** For a realistic averaging bias estimator, $\alpha_{\text{sg}} = (1-\varepsilon)/(L_\Delta\gamma)$ allows at most 0.25, where the exact boundary is 4.8 or more: 70–200× conservative, and worse for longer windows. **Architecture decision:** the learned map is a fixed LTI feature filter $E$, certified jointly with the loop as $\sup_\theta\|E G_\theta\|_\infty$, followed by a low-dimensional, spectrally normalised network. The structured bound $\alpha L_N \sup_\theta\|E G_\theta\|_\infty < 1$ is valid and allows full trust at every set point and window tested (1.66 or more).
 - **The window includes past states.** The proposal's window of current state and past inputs cannot form a residual.
-- **Gain form (audit F-3, F-4).** The bias $\alpha N(\mathbf w_{\text{nom}})$ is an exogenous input. The rest is a pointwise sector bound with $\bar\alpha$, the largest trust the soft layer can command, so trust may vary with time and state and needs no Lipschitz condition. The closed-loop gain is at most $\gamma/(1-\gamma\bar\alpha L_N)$.
+- **Gain form (audit F-3, F-4).** The bias $\alpha N(\mathbf w_{\text{nom}})$ is an exogenous input. The rest is a pointwise sector bound with $\bar\alpha$, the largest trust the soft layer can command, so trust may vary with time and state and needs no Lipschitz condition. The closed-loop gain from the bias is at most $\gamma_E/(1-\gamma_E\bar\alpha L_N)$ to the filtered deviation and $\bar\gamma/(1-\gamma_E\bar\alpha L_N)$ to the full deviation, with $\gamma_E = \sup_\theta\|E G_\theta\|_\infty$ (corrected from a single $\gamma/(1-\gamma\bar\alpha L_N)$, see 2026-12-23).
 
 ## 2026-12-21 — `src/` opened for the Phase 2 plant only
 
@@ -257,6 +257,13 @@ Each check asserted a number that rounding decided, so it passed or failed depen
 - **Result.** $r_H$ over-states $r_{\text{PWA}}$ in 122 of 596 evaluations, not 135, under all six BLAS settings tried. The hard-layer rule is unchanged.
 
 **Still open, for entry 12.** $r_{\text{PWA}}$ can change abruptly when a constraint becomes active or inactive, so the soft layer must handle jumps in the trust limit.
+
+## 2026-12-23 — Correction: two gain-form bounds, not one (entry 10)
+
+- **What was wrong.** Entry 10, section 6, bounded the gain from the bias to "the deviation" by $\gamma/(1-\gamma\bar\alpha L_N)$ without defining $\gamma$. With the feature filter $E$ in the loop, that formula with $\gamma = \gamma_E = \sup_\theta\|E G_\theta\|_\infty$ bounds only the filtered deviation $E\mathbf e$.
+- **Corrected statement.** The gain to $E\mathbf e$ is at most $\gamma_E/(1-\gamma_E\bar\alpha L_N)$. The gain to the full deviation $\mathbf e$ is at most $\bar\gamma/(1-\gamma_E\bar\alpha L_N)$, with $\bar\gamma = \sup_\theta\|G_\theta\|_\infty = 13.41$ on the grid.
+- **What does not change.** The stability condition $\gamma_E\bar\alpha L_N < 1$, the trust limits, and every check result.
+- **For entry 14.** A theorem that bounds the state or the tracking error must use the second bound.
 
 ## 2026-11-12 — Critical open problem before entry 05 and beyond: F-2
 

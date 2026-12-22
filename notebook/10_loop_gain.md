@@ -213,18 +213,25 @@ where $\mathbf w_{\text{nom}}$ is the window along the nominal trajectory.
 | $\bar\alpha$ | Largest trust the soft layer can command | none |
 | $L_N$, $E$ | Network constant and feature filter from section 5 | none |
 
-A pointwise sector bound is all the small-gain theorem needs. So **$\alpha_k$ may vary with time and state without any Lipschitz condition on $\alpha$ itself** (audit F-4). The closed-loop gain from the exogenous bias to the deviation is then at most
+A pointwise sector bound is all the small-gain theorem needs. So **$\alpha_k$ may vary with time and state without any Lipschitz condition on $\alpha$ itself** (audit F-4). With $\gamma_E = \sup_\theta\|E\,G_\theta\|_\infty$ and $\bar\gamma = \sup_\theta\|G_\theta\|_\infty$, and as long as $\gamma_E\,\bar\alpha\,L_N < 1$, the closed-loop gain from the exogenous bias is then at most
 
-$$\frac{\gamma}{1 - \gamma\,\bar\alpha\,L_N}$$
+$$\underbrace{\frac{\gamma_E}{1 - \gamma_E\,\bar\alpha\,L_N}}_{\text{to } E\mathbf e} \qquad\text{and}\qquad \underbrace{\frac{\bar\gamma}{1 - \gamma_E\,\bar\alpha\,L_N}}_{\text{to } \mathbf e}$$
 
-in ISS gain form (audit F-3). This is the quantity the hard layer certifies. **It is a linearised-loop statement:** the nonlinear plant's departure from $G_\theta$ is measured with the oracle in Phase 4 and enters the theorems of entry 14 as a stated assumption.
+in ISS gain form (audit F-3). The first bounds the *filtered* deviation $E\mathbf e$, which is what the network reads; the second bounds the full deviation $\mathbf e$. The hard layer certifies the condition they share, $\gamma_E\,\bar\alpha\,L_N < 1$. **It is a linearised-loop statement:** the nonlinear plant's departure from $G_\theta$ is measured with the oracle in Phase 4 and enters the theorems of entry 14 as a stated assumption.
 
 | Symbol | Meaning | Units |
 |---|---|---|
-| $\gamma$ | Certified gain of the loop; with the split of section 5 it is $\lVert E\,G_\theta\rVert_\infty$ | none |
-| $\bar\alpha\,L_N$ | Largest gain of the learned path | none |
-| $1 - \gamma\,\bar\alpha\,L_N$ | What is left of the stability margin; it must stay positive | none |
+| $\gamma_E$ | Largest certified gain over Θ from the correction to the filter's outputs, $\sup_\theta\lVert E\,G_\theta\rVert_\infty$ | none |
+| $\bar\gamma$ | Largest certified gain over Θ from the correction to the full read signal, $\sup_\theta\lVert G_\theta\rVert_\infty$ (13.41 on the grid) | none |
+| $E\mathbf e$ | Deviation at the filter's outputs | none |
+| $\mathbf e$ | Deviation of the full read signal | none |
+| $\bar\alpha\,L_N$ | Largest gain of the learned path, from the filter's outputs to the correction | none |
+| $1 - \gamma_E\,\bar\alpha\,L_N$ | What is left of the stability margin; it must stay positive | none |
 | ISS | Input-to-state stability: a bounded input gives a bounded deviation | — |
+
+**Where the two bounds come from.** Let $b$ be the size of the bias. The second term adds at most $\bar\alpha L_N\|E\mathbf e\|$ to the correction, so $\|E\mathbf e\| \le \gamma_E\,(b + \bar\alpha L_N\|E\mathbf e\|)$. Solving for $\|E\mathbf e\|$ gives the first bound. Putting it into $\|\mathbf e\| \le \bar\gamma\,(b + \bar\alpha L_N\|E\mathbf e\|)$ gives the second. Sizes here are signal norms over time (ℓ₂), in the scaled units of section 1.
+
+**Correction (2026-12-23).** An earlier version gave one bound, $\gamma/(1 - \gamma\,\bar\alpha\,L_N)$, for the gain to "the deviation", without saying which $\gamma$. With the filter in the loop, that formula with $\gamma = \gamma_E$ holds for $E\mathbf e$ only. For $\mathbf e$ the numerator is $\bar\gamma$, which can be much larger. The stability condition is unchanged.
 
 ---
 
@@ -237,7 +244,7 @@ in ISS gain form (audit F-3). This is the quantity the hard layer certifies. **I
 - **Network constant.** Product of spectral norms with spectral normalisation; the ensemble mean and the saturation do not increase it.
 - **The generic bound is nearly vacuous** for a realistic estimator ($\alpha \le 0.25$ against a true boundary of 4.8 or more). The **structured bound** $\alpha L_N \sup_\theta\|E G_\theta\|_\infty < 1$ is valid and allows full trust everywhere tested. The learned map is therefore a fixed LTI feature filter followed by a low-dimensional, spectrally normalised network.
 - **The window includes past states**, not only past inputs.
-- **Gain form:** the bias is an exogenous input, trust is handled as a sector bound with $\bar\alpha$, and there is no Lipschitz condition on $\alpha$.
+- **Gain form:** the bias is an exogenous input, trust is handled as a sector bound with $\bar\alpha$, and there is no Lipschitz condition on $\alpha$. The gain from the bias is bounded separately for the filtered deviation (numerator $\gamma_E$) and the full deviation (numerator $\bar\gamma$); both need $\gamma_E\,\bar\alpha\,L_N < 1$.
 
 **Deferred, noted, not forgotten.**
 - LipSDP for $L_N$ (needs an SDP solver; only worth it if $L_N$ turns out to be the binding factor).
