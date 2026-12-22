@@ -60,14 +60,23 @@ for name, mm in (("nominal", dict()), ("delay 20 ms", dict(D=0.02)), ("worst", d
     g = hinf_certified(A, B, C)
     _, wp = hinf_sweep(A, B, C)
     U_, s_, Vh = np.linalg.svd(freq_resp(A, B, C, wp))
-    a_rank1 = np.inf
-    for ph in np.linspace(0, np.pi, 24):
-        u = np.real(np.exp(1j * ph) * U_[:, 0]); v = np.real(np.exp(1j * ph) * Vh[0].conj())
+    if name == "nominal":
+        # The gain is 1 at every frequency and in every input direction, so the peak frequency and the singular vectors
+        # are chosen by rounding. Use a fixed low frequency and each input in turn instead.
+        sig = np.array([np.linalg.svd(freq_resp(A, B, C, w), compute_uv=False) for w in np.linspace(1e-4, np.pi / DT, 400)])
+        G0 = np.real(freq_resp(A, B, C, 1e-4))
+        pairs = [(G0[:, j], np.eye(4)[j]) for j in range(4)]
+    else:
+        pairs = [(np.real(np.exp(1j * ph) * U_[:, 0]), np.real(np.exp(1j * ph) * Vh[0].conj())) for ph in np.linspace(0, np.pi, 24)]
+    a_pair = []
+    for u, v in pairs:
         if min(np.linalg.norm(u), np.linalg.norm(v)) < 1e-9:
             continue
-        for sg in (1, -1):
-            K = sg * np.outer(v, u) / (np.linalg.norm(u) * np.linalg.norm(v))
-            a_rank1 = min(a_rank1, first_crossing(lambda al: A + al * B @ K @ C, hi=200))
+        K = np.outer(v, u) / (np.linalg.norm(u) * np.linalg.norm(v))
+        a_pair.append(min(first_crossing(lambda al: A + al * B @ (sg * K) @ C, hi=200) for sg in (1, -1)))
+    a_rank1 = min(a_pair)
+    if name == "nominal":
+        a_nominal = np.array(a_pair) * g
     Kt = np.zeros((4, 16)); Kt[0, 7] = 1; Kt[1, 6] = -1; Kt /= np.linalg.norm(Kt, 2)
     a_tilt = min(first_crossing(lambda al: A + al * B @ (s * Kt) @ C, hi=200) for s in (1, -1))
     a_rand = []
@@ -78,8 +87,12 @@ for name, mm in (("nominal", dict()), ("delay 20 ms", dict(D=0.02)), ("worst", d
     print(f"   {name:12s} 1/gamma {1/g:.3f}; exact boundary: worst rank-one {a_rank1:.3f}, tilt {a_tilt:.3f}, random min {min(a_rand):.3f} median {np.median(a_rand):.3f}")
 rep.check("small-gain is valid: every exact stability boundary for unit-norm linear corrections lies at or above 1/gamma",
           all(min(v[1:4]) >= (1 / v[0]) * (1 - 1e-4) for v in cons.values()))
-rep.check("and not loose for the worst direction: worst rank-one boundary / (1/gamma) = 1.13 (nominal), 2.9 (delay 20 ms), 1.9 (worst set point)",
-          abs(cons["nominal"][1] * cons["nominal"][0] - 1.13) < 0.02 and abs(cons["delay 20 ms"][1] * cons["delay 20 ms"][0] - 2.92) < 0.05
+rep.check("nominal: all four singular values of the scaled gain are 1 at every frequency (to 1e-9): no unique worst direction",
+          np.abs(sig - 1).max() < 1e-9, f"largest deviation {np.abs(sig - 1).max():.0e}")
+rep.check("nominal: the small-gain bound is tight: boundary / (1/gamma) = 1.00 for each input (x, y, z, yaw) at 1e-4 rad/s",
+          np.abs(a_nominal - 1).max() < 1e-3, ", ".join(f"{a:.5f}" for a in a_nominal))
+rep.check("and not loose for the worst direction elsewhere: worst rank-one boundary / (1/gamma) = 2.9 (delay 20 ms), 1.9 (worst set point)",
+          abs(cons["delay 20 ms"][1] * cons["delay 20 ms"][0] - 2.92) < 0.05
           and abs(cons["worst"][1] * cons["worst"][0] - 1.92) < 0.05)
 
 # ---------------------------------------------------------------- 4. certified Lipschitz constant of a network

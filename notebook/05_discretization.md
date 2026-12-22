@@ -53,11 +53,23 @@ The last column is the phase that holding a command constant over one period cos
 |---|---|---|---|
 | global error | $1.3\times10^{-8}$ | $7.9\times10^{-10}$ | $4.9\times10^{-11}$ |
 
-The ratios of 16.4 and 16.2 show genuine fourth order. Renormalising the quaternion after each step does not degrade it, because the projection error per step is of higher order than the RK4 error. This is the check entry 02 promised. The same check must be repeated on MuJoCo's own integrator in Phase 2, because MuJoCo, not this reference code, will be the plant.
+The ratios of 16.4 and 16.2 show genuine fourth order. Renormalising the quaternion after each step does not degrade it, because the projection error per step is of higher order than the RK4 error. This is the check entry 02 promised. It is repeated on MuJoCo's own integrator below, because MuJoCo, not this reference code, is the plant.
 
 **The simulator's timing chain is not this reference.** The errors above are those of the full 17-state RK4 step (`step` in [src/plant.py](../src/plant.py)). The simulator, MuJoCo included, runs the timing chain defined below (`step_interface`): it updates the lag exactly, then holds the updated thrust over the whole plant step. The body therefore receives the end-of-step thrust slightly early, and the chain differs from the reference at **first** order in $h$. At $h = 1$ ms, an open-loop rollout with an uneven command gives a position gap of 0.24 mm after 0.5 s, and halving $h$ halves it. This gap contributes to the noise floor; it is not a mismatch effect.
 
 It is the same size as the 0.2 mm last-second error that entry 07 records at zero mismatch, but it is not the cause of it. That number is what remains of the settling 3 s after a closed-loop step. It is 0.21 mm with either stepper and falls below 0.01 mm one second later, because at a set-point the thrust is constant and the two steppers agree.
+
+**Order check on MuJoCo (Phase 2, 2026-12-22).** The rollout is the one above: body rates $(2, -1.5, 3)$ rad/s, the same uneven command, $T = 0.2$ s. The reference is `step` at $10^{-4}$ s, and the error is the norm over the 17 states. The check is made twice, because the interface has two sources of error:
+
+| $h$ | 4 ms | 2 ms | 1 ms | ratios |
+|---|---|---|---|---|
+| (a) integrator alone, $\mathbf f = \mathbf f^{\text{cmd}}$ from the start | $4.3\times10^{-10}$ | $2.7\times10^{-11}$ | $1.7\times10^{-12}$ | 16.0, 15.9 |
+| (b) full timing chain, motor lag active | $1.87\times10^{-2}$ | $9.41\times10^{-3}$ | $4.72\times10^{-3}$ | 1.99, 1.99 |
+
+- **(a)** With constant delivered thrusts the lag does nothing, and MuJoCo's RK4 is fourth order.
+- **(b)** With the lag active the chain is first order. This is the lag splitting described above, not an integrator fault: `step_interface` gives the same errors. The norm is dominated by the body rates; the position part at 1 ms is 0.03 mm.
+
+MuJoCo therefore adds no error source of its own to the noise floor. Over 1 s of changing commands it stays within $9\times10^{-12}$ of `step_interface`. These numbers come from [tests/test_sim_mujoco.py](../tests/test_sim_mujoco.py), which keeps all three as standing tests.
 
 ---
 
@@ -135,7 +147,11 @@ The full timing of one control period is fixed as follows. It is implemented in 
 
 **Why the lag is implemented in our interface, not in MuJoCo's actuator dynamics.** MuJoCo can give an actuator a first-order activation filter. With identical time constants on all rotors, and with clipping applied to the commands *before* the lag, a lag on the four rotor thrusts is mathematically the same as a lag on the wrench, because the mixer is linear (checked). The two conditions matter, though. Entry 07 may give the rotors different time constants as part of a lag mismatch, and the firmware's clipping acts on rotor commands. We also have not verified how MuJoCo integrates activation states inside its RK4 step. Implementing the lag in the interface, with the exact exponential update, removes all three questions.
 
-**Applying the wrench.** In MuJoCo the wrench can be applied through `xfrc_applied` or through the model's (re-geared) actuators. The frame in which `xfrc_applied` expresses its torque, and the point at which it applies its force, must be verified against the MuJoCo documentation and tested in Phase 2 **[UNVERIFIED here]**. If the torque is world-frame, the body torque $\boldsymbol\tau$ must be rotated by $\mathbf R(\mathbf q)$ first.
+**Applying the wrench.** In MuJoCo the wrench can be applied through `xfrc_applied` or through the model's (re-geared) actuators. Phase 2 tested both (2026-12-22):
+- **Frame.** `xfrc_applied` expresses its force and its torque in the **world** frame. Our wrench would have to be applied as $(T\,\mathbf R\mathbf e_3,\ \mathbf R\boldsymbol\tau)$.
+- **Point.** Its force acts at the body's **centre of mass**, not at the body origin. The two coincide in our model.
+
+**We use the re-geared actuators instead.** A world-frame wrench is rotated once per step and then stays fixed in the world while the body turns through the RK4 stages. That is a first-order error: 1.77 mm of position after 0.5 s in the uneven-command rollout at $h = 1$ ms, about seven times the lag splitting, and it halves with $h$. The actuators act at a site fixed to the body, so the wrench turns with it at every stage, and the same gap is $5\times10^{-13}$ m. The model's four actuators are re-geared to $+1$ with no control limits, so their controls are $(T, \boldsymbol\tau)$ in N and N·m. With them, a single rotor raised above hover gives the torque signs of entry 01's rotor table, for each of the four rotors.
 
 ---
 
@@ -216,7 +232,7 @@ The reference step's own integration error ($5\times10^{-11}$ over 0.2 s) is neg
 - The horizon length and the MPC's form (LTI on the hover linearisation, or nonlinear), hence the choice between the two quaternion treatments: entry 06.
 - The closed-loop speeds, which decide whether the Euler-stability table ever binds (it does not if Euler is never used, but it constrains anyone who would use it): entry 06.
 - Solve-time measurement at 100 Hz, which could force a dated change of $\Delta t$: Phase 3.
-- The frame and application point of MuJoCo's `xfrc_applied`, and the order check on MuJoCo's own RK4: Phase 2.
+- The frame and application point of MuJoCo's `xfrc_applied`, and the order check on MuJoCo's own RK4: *done in Phase 2 (2026-12-22), recorded above.*
 
 **Open for the next entry (06, the nominal MPC for tracking).** We now have discrete-time models of the plant and of the prediction, a fixed control period, and a quantified cost of sampling. Entry 06 builds the nominal MPC on them. It covers the state and input, the sign-corrected attitude error, the input-only hard constraints of decision Q2, a horizon chosen against $t_{\text{att}}$ and $\tau_m$, the absence of a disturbance model (decision Q3), and the terminal ingredients of MPC for tracking. It must also say which results are proven for the LTI design on the hover linearisation and which are only tested on the nonlinear plant.
 

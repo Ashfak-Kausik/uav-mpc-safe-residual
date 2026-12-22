@@ -209,7 +209,7 @@ The hypothesis was that the controller's open-loop thrust estimate lags the true
 
 - **Definition.** $r_H$ is the ratio test over **all 420 rows** of the QP with the slacks at zero: input box, input rate, soft tilt and soft altitude. The proposal tested only box and rate, and that would make Target Result 1 false whenever a soft state row became active (audit F-5). The direction is $\delta\mathbf U = (\partial\mathbf U^{\text{aff}}/\partial\Delta\mathbf R)\,\Delta\mathbf R$, a constant matrix because the MPC is linear and time-invariant.
 - **Target Result 1** is proved for the MPC we run. If no row is active at the current solve and β ≤ $r_H$, the solution is the affine law with zero slacks. The bound is sharp, and there is no "first-order" caveat: the MPC is linear.
-- **Hard-layer rule.** The realizability bound is $r_H$ when the current QP solution has no active constraint. Otherwise it is $r_{\text{PWA}}$, the exact exit ratio of the current critical region from the active set's KKT sensitivity. The reason: in aggressive runs with constraints already active, $r_H$ over-stated $r_{\text{PWA}}$ in 135 of 596 evaluations.
+- **Hard-layer rule.** The realizability bound is $r_H$ when the current QP solution has no active constraint. Otherwise it is $r_{\text{PWA}}$, the exact exit ratio of the current critical region from the active set's KKT sensitivity. The reason: in aggressive runs with constraints already active, $r_H$ over-stated $r_{\text{PWA}}$ in 122 of 596 evaluations (corrected from 135, see 2026-12-22).
 - **Measured error.** Against the physical LP, $r_H \le r_{\text{LP}}$ always, and the gap is at most 0.032 (mean at most 0.002). The ratio test is therefore not conservative in practice.
 - **Note for entry 12.** A correction requested all at once is often not fully realizable ($r_H < 1$ in half the evaluations even on a moderate figure-8). The soft layer's rate limit on increases of trust is therefore functional, not cosmetic.
 
@@ -217,7 +217,7 @@ The hypothesis was that the controller's open-loop thrust estimate lags the true
 
 - **Loop and norm.** $G_\theta$ maps the scaled reference correction (position and yaw, horizon-constant) to the scaled signal the learned map reads: the 12 rigid-body states, *including tilt* (entry 07), and the command in flight. Its gain is the **certified H∞ norm** by Hamiltonian bisection (Boyd, Balakrishnan and Kabamba, 1989), cross-checked by a frequency sweep. A window of $L+1$ samples costs exactly $\sqrt{L+1}$ (audit F-3).
 - **Gain over Θ.** 1.000 nominally; at most 1.10 under mass and drag; up to 4.90 (lag ×0.3) and 6.28 (delay 20 ms) singly. **$\bar\gamma = 13.41$** is the supremum over the 32-point combination grid (drag ×4, lag ×1.5, delay 20 ms). It is a grid value, not a proof over the continuum.
-- **Small-gain validity.** For linear corrections the bound is always valid and only 1.13–2.9× conservative in the worst direction.
+- **Small-gain validity.** For linear corrections the bound is always valid and only 1.00–2.9× conservative in the worst direction (corrected from 1.13, see 2026-12-22).
 - **Network constant.** Product of layer spectral norms with spectral normalisation, so the constant is set before deployment. The ensemble mean and the saturation do not increase it. LipSDP is deferred.
 - **The generic bound is nearly vacuous.** For a realistic averaging bias estimator, $\alpha_{\text{sg}} = (1-\varepsilon)/(L_\Delta\gamma)$ allows at most 0.25, where the exact boundary is 4.8 or more: 70–200× conservative, and worse for longer windows. **Architecture decision:** the learned map is a fixed LTI feature filter $E$, certified jointly with the loop as $\sup_\theta\|E G_\theta\|_\infty$, followed by a low-dimensional, spectrally normalised network. The structured bound $\alpha L_N \sup_\theta\|E G_\theta\|_\infty < 1$ is valid and allows full trust at every set point and window tested (1.66 or more).
 - **The window includes past states.** The proposal's window of current state and past inputs cannot form a residual.
@@ -227,6 +227,36 @@ The hypothesis was that the controller's open-loop thrust estimate lags the true
 
 - **Decision.** The "no `src/` code" rule of the theory phase is lifted for the Phase 2 simulator and plant work, and for nothing else. That work rests only on entries 00 to 05, which are finished; 00 to 04 are audited. The rule still holds for the MPC, the residual and the supervisor.
 - **Order of work.** The pure-Python reference plant and its standing tests come first. The MuJoCo and RotorPy interfaces follow and are checked against that plant, as entry 05 requires.
+
+## 2026-12-22 — The MuJoCo plant: fluid drag off, wrench through body-fixed actuators (entries 01, 05)
+
+**MuJoCo's built-in fluid drag is off in the nominal plant.**
+- **Decision.** The interface sets the model's air density and viscosity to zero.
+- **Why.** The Menagerie model sets both, and MuJoCo then adds its own drag: 0.0122 N at 2 m/s, 4.3 percent of the weight. That is 86 percent of the Förster rotor drag at the same speed (0.0142 N). The nominal plant has no drag (entry 02), and drag is an injected mismatch with its own model and grid (entry 07). Left on, the zero-mismatch case would not be zero, and every drag level would be wrong by an unrecorded amount.
+- **Alternative rejected.** Keeping it as a more realistic plant. It has a different form (nearly quadratic in speed, from the inertia-equivalent box) and is not identified on this vehicle.
+
+**The wrench goes through re-geared, body-fixed actuators, not through `xfrc_applied`.**
+- **Decision.** The model's four actuators are re-geared to $+1$ without limits and driven with $(T, \boldsymbol\tau)$.
+- **Why.** `xfrc_applied` is a world-frame wrench, so it stays fixed in the world while the body turns within a step. The position gap to the reference timing chain after 0.5 s at $h = 1$ ms is 1.77 mm with `xfrc_applied` (first order in $h$) and $5\times10^{-13}$ m with the actuators.
+- **Alternative rejected.** `xfrc_applied` with $\mathbf R(\mathbf q)$ applied once per step. Its frame and force point are verified (entry 05), so it is correct, but its error is about seven times the 0.24 mm lag splitting and would dominate the noise floor.
+
+**Still open.** The Crazyflie's M1–M4 numbering and the propeller spin directions cannot be tested in this model, because it has no rotors. Only our own rotor order is tested.
+
+## 2026-12-22 — Checks 09 and 10 made independent of the machine (entries 09, 10)
+
+Each check asserted a number that rounding decided, so it passed or failed depending on the CPU and the number of BLAS threads. No threshold was loosened.
+
+**Check 10: the nominal small-gain bound is tight, 1.00 and not 1.13.**
+- **Decision.** The nominal case is tested at a fixed low frequency ($10^{-4}$ rad/s) along each input, and must give 1.00.
+- **Why.** The nominal scaled gain is 1 at every frequency and in every input direction, so there is no unique worst direction. The old value followed whichever direction rounding picked (1.01 to 1.20). The bound itself was and is valid.
+
+**Check 09: weakly active constraints are resolved by the direction of the correction.**
+- **Decision.** If an active constraint has a multiplier below $10^{-5}$ and the correction would release it, it is removed from the active set and the sensitivity is recomputed, until none is left. $r_{\text{PWA}}$ is then the exit distance as before.
+- **Alternative rejected.** Setting $r_{\text{PWA}} = 0$ there. It is cautious but not exact: the QP follows the affine law up to the larger ratio (re-solved at 0.98 of it, agreement of order $10^{-15}$).
+- **Numerical correction.** The sensitivity is solved with normalised rows instead of by least squares on the KKT matrix, whose truncation let active rows move. This changed $r_{\text{PWA}}$ in 79 of 442 evaluations, by up to 0.97, but not the count.
+- **Result.** $r_H$ over-states $r_{\text{PWA}}$ in 122 of 596 evaluations, not 135, under all six BLAS settings tried. The hard-layer rule is unchanged.
+
+**Still open, for entry 12.** $r_{\text{PWA}}$ can change abruptly when a constraint becomes active or inactive, so the soft layer must handle jumps in the trust limit.
 
 ## 2026-11-12 — Critical open problem before entry 05 and beyond: F-2
 

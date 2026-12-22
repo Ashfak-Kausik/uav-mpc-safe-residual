@@ -2,7 +2,7 @@
 
 **Safe Adaptive Dynamic Programming for Supervising Residual-Augmented Quadrotor MPC**
 
-> **Status:** Phase 1 of 8 complete: first-principles dynamics (notebook 00 to 04), audited and corrected ([`notebook/99_audit.md`](notebook/99_audit.md)), with design decisions logged in [`notebook/decisions.md`](notebook/decisions.md). The theory entries 05 to 15 are being written next. No controller, network, or supervisor code exists yet. See [Roadmap](#8-roadmap-and-status).
+> **Status:** Phase 1 of 8 complete: first-principles dynamics (notebook 00 to 04), audited and corrected ([`notebook/99_audit.md`](notebook/99_audit.md)), with design decisions logged in [`notebook/decisions.md`](notebook/decisions.md). In progress: the theory entries (05 to 10 of 05 to 15 are written) and Phase 2 (the MuJoCo plant is built and verified; RotorPy is next). No controller, network, or supervisor code exists yet. See [Roadmap](#8-roadmap-and-status).
 
 A learned residual model can make a quadrotor model predictive controller (MPC) better, leave it unchanged, or make it worse. This project asks **how much of a learned correction the controller should use at each moment**, and whether that decision can itself be learned with a guarantee that it does not degrade the nominal design.
 
@@ -210,8 +210,8 @@ Each phase has an understanding gate (the reasoning can be explained in plain la
 | Phase | Focus | Answers | Status |
 |-------|-------|---------|--------|
 | 1 | Quadrotor dynamics from first principles: frames, 13-state model with motor lag, mixer, constraint polytope, hover equilibrium, linearization; audit | | **Done** (notebook 00 to 04, 99) |
-| 1b | Theory before code: discretization (05), nominal MPC (06), perturbation models (07), reference shaping (08), realizability ratio (09), loop-gain bound (10), barrier bound (11), soft-layer problem (12), safe policy improvement (13), theorems (14), baselines and evaluation protocol (15) | | **In progress** |
-| 2 | Simulator interface for the Crazyflie 2.1+ (MuJoCo with rotor-level actuation, RotorPy); command and response validation against the derived equations | | Planned |
+| 1b | Theory before code: discretization (05), nominal MPC (06), perturbation models (07), reference shaping (08), realizability ratio (09), loop-gain bound (10), barrier bound (11), soft-layer problem (12), safe policy improvement (13), theorems (14), baselines and evaluation protocol (15) | | **In progress** (05 to 10 written; 11 to 15 to do) |
+| 2 | Simulator interface for the Crazyflie 2.1+ (MuJoCo with rotor-level actuation, RotorPy); command and response validation against the derived equations | | **In progress** (reference plant and MuJoCo interface done and verified; RotorPy to do) |
 | 3 | MPC-for-tracking, built term by term; validation on hover, line, circle, figure-eight | | Planned |
 | 4 | Mismatch characterization; reference-level injection of an oracle correction | RQ1 | Planned |
 | 5 | Residual ensemble with uncertainty; reference-shift mapping; trajectory-level holdouts | | Planned |
@@ -232,7 +232,12 @@ Current:
 ```
 uav-mpc-safe-residual/
 ├── README.md
-├── requirements.txt            pinned Python packages for notebook/checks
+├── requirements.txt            pinned Python packages
+├── pytest.ini
+├── src/                        reference plant (plant, mixer, rotation, params) and MuJoCo interface (sim_mujoco)
+├── tests/                      standing tests of both plants
+├── experiments/                view_sim.py: watch the open-loop command responses
+├── third_party/                unmodified Menagerie Crazyflie model (MIT), with its source commit
 └── notebook/
     ├── 00_state_and_frames.md
     ├── 01_forces_and_torques.md
@@ -253,22 +258,29 @@ uav-mpc-safe-residual/
 
 The notebook is the single source of truth for every technical statement; this README summarises it.
 
-To run the derivation checks from a fresh clone (Python 3.13 was used):
+**Running it.** Python 3.13 (3.13.5 was used). The pinned NumPy does not install on Ubuntu 22.04's Python 3.10, so name the interpreter explicitly; with miniconda it is `~/miniconda3/bin/python3.13`. From the repository root:
 
 ```bash
-python -m venv .venv
-.venv/bin/pip install -r requirements.txt        # Windows: .venv\Scripts\pip install -r requirements.txt
-cd notebook/checks && ../../.venv/bin/python run_all.py
+python3.13 -m venv .venv313
+PYTHONPATH= .venv313/bin/pip install -r requirements.txt      # Windows: .venv313\Scripts\pip install -r requirements.txt
+
+PYTHONPATH= .venv313/bin/python -m pytest -v                                  # plant and simulator tests
+(cd notebook/checks && PYTHONPATH= ../../.venv313/bin/python run_all.py)      # derivation checks
+PYTHONPATH= LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6 .venv313/bin/python experiments/view_sim.py   # viewer
 ```
+
+- `PYTHONPATH=` is needed only where a sourced ROS setup puts Python 3.10 packages on the path; pytest then fails at start-up.
+- `LD_PRELOAD` is needed only for a miniconda Python whose older `libstdc++` keeps the graphics driver from loading.
+- `run_all.py` should end with "all checks passed". Versions before 2026-12-22 could report one FAIL each for checks 09 and 10, depending on the CPU and the number of BLAS threads; both are fixed ([decisions.md](notebook/decisions.md), 2026-12-22).
 
 Planned, added as each phase begins:
 
 ```
-src/           dynamics, simulator interface, MPC, reference shaping, perturbations,
-               realizability, residual ensemble, supervisor (hard and soft layers), harness
+src/           RotorPy interface, MPC, reference shaping, perturbations, realizability,
+               residual ensemble, supervisor (hard and soft layers), harness
 configs/       one configuration file per reproducible run
 experiments/   sweep specifications (regime map, oracle tests, stress tests)
-tests/         unit and property tests (conservation laws, supervisor invariants)
+tests/         supervisor invariants
 ```
 
 ---
@@ -289,7 +301,7 @@ These are tracked here so that they are settled by evidence and not by assumptio
 
 - *Resolved in notebook 08:* the correct reference correction for a mismatch with no steady-state effect (motor-lag error, delay). It is the oracle correction along the trajectory, zero on set-points.
 - Which mechanism dominates under motor-lag error and delay at the reference injection point: saturation or loop gain? The linear analysis predicts that on smooth trajectories these mismatches cost only about a millimetre of tracking. A learned correction can then gain little, while its state dependence can cost stability margin. Phase 4 tests this with the oracle on the nonlinear plant.
-- *Measured in notebook 10:* the small-gain bound over a fixed mismatch set. The loop gain is 1.0 nominally and 13.4 at the worst admissible combination, and for linear corrections the bound is only 1.1–2.9× conservative. The generic product with a network Lipschitz constant is nearly vacuous (trust ≤ 0.25 where 4.8 or more is safe); the structured bound allows full trust everywhere tested. Still open: how much narrowing the mismatch set online recovers, and how well the linear bound covers the nonlinear plant.
+- *Measured in notebook 10:* the small-gain bound over a fixed mismatch set. The loop gain is 1.0 nominally and 13.4 at the worst admissible combination, and for linear corrections the bound is only 1.00–2.9× conservative (tight at the nominal set point). The generic product with a network Lipschitz constant is nearly vacuous (trust ≤ 0.25 where 4.8 or more is safe); the structured bound allows full trust everywhere tested. Still open: how much narrowing the mismatch set online recovers, and how well the linear bound covers the nonlinear plant.
 - *Measured in notebook 09:* the realizability ratio's error. Against the physical linear-program answer it is within 0.032 and never above it. Against the exact transmission ratio it is exact without active constraints, but over-optimistic in about a quarter of aggressive cases with constraints active. Still open: its on-board cost, and its behaviour on the nonlinear plant with the oracle corrections.
 - How much plan preview the learned correction needs. The oracle recovers 95 % of its benefit with about 0.5 s of preview. A correction computed from past errors alone makes tracking worse.
 - The vehicle's maximum thrust (thrust-to-weight ratio 1.69 from the firmware, against up to about 2.5 in other sources) must be re-identified on a bench, under the flight firmware's thrust configuration, together with the motor time constant. With the firmware's thrust floor, the authority knee sits at a thrust-to-weight ratio of 1.82. Below it, as now, torque authority is limited by the rotor ceiling (84 % of the floor-limited value), so saturation is active more often. The bench test may move the vehicle across the knee.

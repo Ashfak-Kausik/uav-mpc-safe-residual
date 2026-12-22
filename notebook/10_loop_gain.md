@@ -51,11 +51,13 @@ The pattern is the one entries 06 and 07 predict. Mass and drag barely change th
 
 | set point | $1/\gamma$ | worst rank-one $K$ | tilt feedback | 30 random $K$: min / median |
 |---|---|---|---|---|
-| nominal | 1.000 | 1.131 | 1.986 | 1.587 / 2.206 |
+| nominal | 1.000 | 1.000 | 1.986 | 1.587 / 2.206 |
 | delay 20 ms | 0.159 | 0.465 | 0.859 | 0.691 / 1.390 |
 | worst combination | 0.075 | 0.143 | 0.318 | 0.202 / 0.682 |
 
-Every exact boundary lies above $1/\gamma$, so the bound is valid. Against the worst direction, a rank-one $K$ aligned with the peak singular vectors, it is loose by a factor of only 1.13 to 2.9. **The H∞ part of the bound is therefore not the problem.**
+Every exact boundary lies above $1/\gamma$, so the bound is valid. Against the worst direction, a rank-one $K$ aligned with the peak singular vectors, it is tight at the nominal set point (1.00) and loose by a factor of 1.9 to 2.9 at the other two. **The H∞ part of the bound is therefore not the problem.**
+
+**The nominal case has no unique worst direction** (corrected 2026-12-22). There the scaled gain is 1 at every frequency and in every input direction: all four singular values equal 1 to $10^{-13}$. The peak frequency and the singular vectors are then chosen by rounding. An earlier version quoted 1.13, which was one such arbitrary choice; it varied from 1.01 to 1.20 with the CPU and the number of BLAS threads. The nominal row is now computed at a fixed low frequency ($10^{-4}$ rad/s) along each input in turn, and the boundary is 1.00 for x, y, z and yaw alike.
 
 ---
 
@@ -127,7 +129,7 @@ in ISS gain form (audit F-3). This is the quantity the hard layer certifies. **I
 **Committed.**
 - **Loop and norm.** $G_\theta$ maps the scaled correction to the scaled read signal (12 rigid states including tilt, plus the command in flight). Its norm is the certified H∞ norm by Hamiltonian bisection [59], cross-checked by a sweep. A window of $L+1$ samples costs exactly $\sqrt{L+1}$.
 - **Gain over Θ.** Nominal 1.000; mass and drag at most 1.10; lag and delay up to 4.90 and 6.28 singly. The supremum over the 32-point combination grid is $\bar\gamma = 13.41$ (drag ×4, lag ×1.5, delay 20 ms).
-- **Small-gain validity.** For linear corrections it is always valid, and only 1.13–2.9× conservative in the worst direction.
+- **Small-gain validity.** For linear corrections it is always valid, and only 1.00–2.9× conservative in the worst direction (tight at the nominal set point).
 - **Network constant.** Product of spectral norms with spectral normalisation; the ensemble mean and the saturation do not increase it.
 - **The generic bound is nearly vacuous** for a realistic estimator ($\alpha \le 0.25$ against a true boundary of 4.8 or more). The **structured bound** $\alpha L_N \sup_\theta\|E G_\theta\|_\infty < 1$ is valid and allows full trust everywhere tested. The learned map is therefore a fixed LTI feature filter followed by a low-dimensional, spectrally normalised network.
 - **The window includes past states**, not only past inputs.

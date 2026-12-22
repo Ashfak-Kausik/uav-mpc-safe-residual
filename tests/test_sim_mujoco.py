@@ -9,7 +9,7 @@ import pytest
 
 from src import params as P
 from src.mixer import thrusts_from_wrench, wrench_from_thrusts
-from src.plant import (POS, QUAT, RATE, THRUST, VEL, hover_state, lag_update, rigid_body_rate, step_interface)
+from src.plant import (POS, QUAT, RATE, THRUST, VEL, hover_state, lag_update, rigid_body_rate, step, step_interface)
 from src.rotation import quat_mul, quat_rate, rotation_matrix
 from src.sim_mujoco import BODY, MujocoSim, build_model, load_spec
 
@@ -216,7 +216,11 @@ def test_extra_collective_climbs():
 # --- agreement with the reference plant ----------------------------------------------------------------------------
 
 def test_agrees_with_reference_plant():
-    """One second of changing commands, off level and rotating, against plant.step_interface."""
+    """One second of changing commands, off level and rotating, against plant.step_interface.
+
+    Regression test. The gap is 9e-12, the difference between two RK4 integrators. Do not loosen the tolerance towards
+    the 0.2 mm of the lag splitting (entry 05): both sides run the same splitting, so it cancels here.
+    """
     rng = np.random.default_rng(SEED)
     x = hover_state((0.0, 0.0, 1.0))
     x[RATE] = [2.0, -1.5, 3.0]
@@ -230,7 +234,48 @@ def test_agrees_with_reference_plant():
         drift = max(drift, abs(np.linalg.norm(y[QUAT]) - 1))
     tilt = np.degrees(np.arccos(rotation_matrix(x[QUAT])[2, 2]))
     print(f"largest gap to step_interface over 1 s: {gap:.1e}; final tilt {tilt:.0f} deg, |w| {np.linalg.norm(x[RATE]):.1f}")
-    assert gap < 1e-9 and drift < 1e-14
+    assert gap < 1e-10 and drift < 1e-14
+
+
+def order_check(lag_active):
+    """Global 17-state error of MujocoSim at T = 0.2 s for h = 4, 2, 1 ms, on the rollout of entry 05's order check.
+
+    The reference is plant.step at 0.1 ms: RK4 on all 17 states, so it has no lag splitting.
+    """
+    f_cmd = P.f_hover + 0.01 * np.array([1.0, -0.5, 0.8, -0.3])
+    x0 = hover_state()
+    x0[RATE] = [2.0, -1.5, 3.0]
+    if not lag_active:
+        x0[THRUST] = f_cmd                                     # delivered = commanded: the lag has nothing to do
+
+    def end(h, stepper):
+        x = x0
+        for _ in range(round(0.2 / h)):
+            x = stepper(x)
+        return x
+
+    ref = end(1e-4, lambda x: step(x, f_cmd, 1e-4)[0])
+    errors = []
+    for h in (4e-3, 2e-3, 1e-3):
+        sim = MujocoSim(x0, h)
+        errors.append(np.linalg.norm(end(h, lambda _: sim.step(f_cmd)) - ref))
+    e4, e2, e1 = errors
+    print(f"lag active: {lag_active}; error 4/2/1 ms: {e4:.3e} {e2:.3e} {e1:.3e}, ratios {e4 / e2:.2f} {e2 / e1:.2f}")
+    return errors
+
+
+def test_mujoco_rk4_is_fourth_order():
+    """Entry 05, "Order check on MuJoCo", (a): constant delivered thrusts, so only MuJoCo's integrator is measured."""
+    e4, e2, e1 = order_check(lag_active=False)
+    assert 15 < e4 / e2 < 17 and 15 < e2 / e1 < 17
+    assert np.allclose([e4, e2, e1], [4.3e-10, 2.7e-11, 1.7e-12], rtol=0.05)
+
+
+def test_timing_chain_is_first_order():
+    """Entry 05, "Order check on MuJoCo", (b): the lag splitting makes the whole chain first order, by design."""
+    e4, e2, e1 = order_check(lag_active=True)
+    assert 1.9 < e4 / e2 < 2.1 and 1.9 < e2 / e1 < 2.1
+    assert np.allclose([e4, e2, e1], [1.87e-2, 9.41e-3, 4.72e-3], rtol=0.01)
 
 
 def test_xfrc_applied_would_cost_first_order_accuracy():
