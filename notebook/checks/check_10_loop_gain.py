@@ -194,4 +194,39 @@ rep.check("exact boundaries: 9.0 / 4.8 (0.1 s), 19.0 / 13.6 (0.3 s), none below 
           and abs(T[(30, "worst")][3] - 13.57) < 0.1 and T[(100, "nominal")][3] == np.inf and abs(T[(100, "worst")][3] - 43.77) < 0.3
           and abs(1 - T[(10, "nominal")][2] / T[(10, "nominal")][3] - 0.11) < 0.005 and abs(1 - T[(30, "nominal")][2] / T[(30, "nominal")][3] - 0.10) < 0.005)
 
+# ---------------------------------------------------------------- 6. gain form: filtered and full deviation
+# e = G (b + K E e), with ||K|| = k standing for alpha_bar L_N. The loop is A + B K E C, so its gains are certified directly.
+# Bounds, with g_E = ||E G|| and g = ||G||:  b -> E e: g_E / (1 - g_E k)    b -> e: g / (1 - g_E k)
+def gain_form(A, B, C, E, K):
+    """Certified gains (b -> E e, b -> e), their two bounds."""
+    g, g_E, k = hinf_certified(A, B, C), hinf_certified(A, B, E @ C), np.linalg.norm(K, 2)
+    Acl = A + B @ K @ E @ C
+    return hinf_certified(Acl, B, E @ C), hinf_certified(Acl, B, C), g_E / (1 - g_E * k), g / (1 - g_E * k)
+
+
+rng6 = np.random.default_rng(6)          # own generator: the draws of the sections above stay as they were
+ratios = {}
+for name, mm in (("nominal", dict()), ("delay 20 ms", dict(D=0.02)), ("worst", dict(drag_scale=4, tau_ratio=1.5, D=0.02))):
+    A, B, C = lti(**mm)
+    rr = []
+    for _ in range(10):
+        E = 0.05 * rng6.normal(size=(2, 16))
+        K = rng6.normal(size=(4, 2))
+        K *= 0.5 / (hinf_certified(A, B, E @ C) * np.linalg.norm(K, 2))          # g_E k = 0.5
+        f, e, bf, be = gain_form(A, B, C, E, K)
+        rr.append((f / bf, e / be))
+    ratios[name] = np.max(rr, axis=0)
+    print(f"   gain form, {name:11s}: largest gain / bound: filtered {ratios[name][0]:.3f}, full {ratios[name][1]:.3f}")
+rep.check("gain form: both bounds hold for 10 random filters and corrections at each of the three set points (g_E k = 0.5)",
+          all(np.all(r <= 1 + 1e-5) for r in ratios.values()))
+# Sharp case: E reads 0.2 x (scaled) and K feeds it back to the x reference with g_E k = 0.5. At low frequency the loop
+# reaches both bounds: 0.2 / 0.5 = 0.4 and 1 / 0.5 = 2. The filtered bound used for the full deviation is 5 times too small.
+A, B, C = lti()
+E = np.zeros((1, 16)); E[0, 0] = 0.2
+K = np.zeros((4, 1)); K[0, 0] = 2.5
+f, e, bf, be = gain_form(A, B, C, E, K)
+rep.check("gain form is sharp: with E = 0.2 x and g_E k = 0.5 the gains reach their bounds, 0.400 (filtered) and 2.000 (full)",
+          abs(f - 0.4) < 1e-3 and abs(e - 2.0) < 1e-3 and abs(f / bf - 1) < 1e-3 and abs(e / be - 1) < 1e-3, f"{f:.4f}, {e:.4f}")
+rep.check("the filtered bound does NOT bound the full deviation: exceeded 5.0 times in that case", abs(e / bf - 5.0) < 0.01, f"{e/bf:.3f}")
+
 raise SystemExit(rep.finish())
