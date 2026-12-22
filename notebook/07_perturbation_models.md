@@ -24,6 +24,18 @@ The plant is the nonlinear rigid body of entries 02–03, with the **full** iner
 5. **Mixer.** $(T, \boldsymbol\tau) = \mathbf M\mathbf f$ (entry 01).
 6. **Rigid body.** The wrench acts on the body. Rotor drag (section 4) acts on the body. The mass is $m' = s_m\,m$ (section 5).
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $f_{\min}$, $f_{\max}$ | Lowest and highest thrust a rotor may be commanded | N |
+| $D$ | Injected delay | s |
+| $\tau_m$, $\tau_m^{\text{true}}$ | Motor time constant in the MPC's model, and in the plant | s |
+| $s_\tau$ | Lag severity: true time constant over modelled one; 1 means no error | none |
+| $\mathbf f$ | Delivered rotor thrusts, after the lag | N |
+| $\mathbf M$ | Mixer (entry 01) | 1 and m |
+| $T$, $\boldsymbol\tau$ | Total thrust and body torque | N, N·m |
+| $m$, $m'$ | Mass in the MPC's model, and in the plant | kg |
+| $s_m$ | Mass severity: true mass over modelled one; 1 means no error | none |
+
 The order matters. The delay sits *before* the motor lag, because a late command is still filtered by the motor once it arrives. The clip sits *before* the delay, because the firmware limits the command it sends. At zero mismatch ($s_\tau = 1$, $D = 0$, no drag, $s_m = 1$) the plant differs from the MPC's model only by the deliberate simplifications of the noise floor (entry 05): full versus diagonal inertia, nonlinear versus linear dynamics, continuous versus sampled time, and the first-order lag splitting of the timing chain. In a closed-loop step test the last-second error at 3 s is 0.2 mm. That is the step's residual settling, not a fixed noise floor: it falls below 0.01 mm one second later (checked in entry 05). The zero-mismatch noise floor depends on the trajectory. We measure it in Phase 3 on the moving experimental trajectories and do not read it off a partially settled step.
 
 ---
@@ -33,6 +45,15 @@ The order matters. The delay sits *before* the motor lag, because a late command
 **Decision: the primary plant uses the lag on thrust, the same form as the MPC's model. The rotor-speed form is kept as a secondary, structural variant.** Two reasons.
 - **Thrust form, so "lag error" means one thing.** With the same form in plant and model, a lag-error severity measures exactly one thing: the error in $\tau_m$. Förster identified the lag in this form, from motor command to measured thrust (entry 01).
 - **Speed form, because it is physically closer.** A motor is a speed-controlled machine: $\tau_m\dot\Omega = \Omega^{\text{cmd}} - \Omega$, with $f \propto \Omega^2$. RotorPy, our second simulator, uses this form. In normalised speed $\tilde\Omega = \Omega/\Omega_{\text{hover}}$ no thrust coefficient is needed: $f = f_{\text{hover}}\tilde\Omega^2$.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\Omega$, $\Omega^{\text{cmd}}$ | Actual and commanded rotor speed | rad/s |
+| $\dot\Omega$ | Rate of change of rotor speed | rad/s² |
+| $\Omega_{\text{hover}}$ | Rotor speed in hover | rad/s |
+| $\tilde\Omega$ | Rotor speed relative to hover, $\Omega/\Omega_{\text{hover}}$ | none |
+| $f$, $f_{\text{hover}}$ | Thrust of one rotor, and its hover value | N |
+| $\propto$ | "Is proportional to" | — |
 
 **How different are they?**
 - **Small signals: the same.** For a 1 percent thrust step the two responses differ by 0.06 percent of the step. This confirms entry 01's statement that they share the small-signal time constant.
@@ -44,6 +65,12 @@ The order matters. The delay sits *before* the motor lag, because a late command
 All four rotors share the same true time constant. Per-rotor spread is not part of the study.
 
 **Severity grid:** $s_\tau \in \{0.15, 0.3, 0.5, 0.7, 1.3, 1.5, 2, 3, 4\}$. The planned ±30–50 percent errors are extended down to 0.15 and up to 4, so that both cliffs of implementation (b), at 0.186 and 2.86 (decisions.md), are observed once.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $s_\tau$ | Lag severity, $\tau_m^{\text{true}}/\tau_m$ | none |
+| $t_{\text{att}}$ | Attitude time scale, 42 ms (entry 04) | s |
+| $T_{\text{horizon}}$ | Length of the MPC horizon, 200 ms; not a thrust | s |
 
 | $s_\tau$ | 0.15 | 0.3 | 0.5 | 1 | 1.5 | 2 | 3 | 4 |
 |---|---|---|---|---|---|---|---|---|
@@ -59,6 +86,11 @@ The injected delay is a plant-only buffer at 1 ms resolution, so any delay that 
 
 **Severity grid** (entry 05), with the cliff of implementation (b), 24.6 ms of injected delay:
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $D$ | Injected delay | s |
+| $\Delta t$ | Control period, 10 ms | s |
+
 | $D/\Delta t$ | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 6 | 8 |
 |---|---|---|---|---|---|---|---|---|
 | $D$ (ms) | 5 | 10 | 15 | 20 | 30 | 40 | 60 | 80 |
@@ -72,9 +104,27 @@ The total delay the loop sees is the injected $D$ plus the modelled computation 
 
 **Model.** $\mathbf F_{\text{drag}} = -\mathbf R\,\mathbf D\,\mathbf R^\top\mathbf v$ (entry 01), with $\mathbf D = \operatorname{diag}(d, d, d_z)$. Following Förster, the coefficients scale with the sum of the rotor speeds: $d = s_d\,d_{\text{hover}}\cdot\frac14\sum_i\sqrt{f_i/f_{\text{hover}}}$, and $d_z/d = 10.3/9.18$. Here $d_{\text{hover}} \approx 7\times10^{-3}$ N·s/m is the order-of-magnitude value at hover (entry 01). The nominal plant has **no** drag ($s_d = 0$), as entry 01 committed. The real vehicle's drag corresponds to $s_d \approx 1$.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf F_{\text{drag}}$ | Rotor-drag force, world frame | N |
+| $\mathbf R$ | Rotation matrix, body to world | none |
+| $\mathbf D$ | Diagonal matrix of drag coefficients along the body axes; not the delay $D$ | N·s/m |
+| $\mathbf v$ | Linear velocity, world frame | m/s |
+| $d$ | Drag coefficient along body x and y | N·s/m |
+| $d_z$ | Drag coefficient along body z | N·s/m |
+| $d_{\text{hover}}$ | Value of $d$ at hover rotor speed | N·s/m |
+| $s_d$ | Drag severity: multiple of the physical drag; 0 means none | none |
+| $f_i$, $f_{\text{hover}}$ | Thrust of rotor $i$, and the hover thrust per rotor | N |
+| $\sqrt{f_i/f_{\text{hover}}}$ | Speed of rotor $i$ relative to hover, since thrust goes with speed squared | none |
+
 **Severity.** Drag is weak on this vehicle, and two normalised quantities make that plain:
 - the velocity time constant $m/d = 4.1$ s, which is **96 attitude time scales**;
 - the trim tilt it requires, $d/(mg) = 0.025$ rad per m/s, per unit $s_d$.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $m/d$ | Time constant with which drag alone would slow the vehicle | s |
+| $d/(mg)$ | Tilt needed per unit of speed to balance drag | rad per m/s |
 
 The grid $s_d \in \{1, 2, 4, 8, 16\}$ therefore goes far beyond the physical value, so that the drag regime is not decided by its smallness alone.
 
@@ -85,6 +135,12 @@ The grid $s_d \in \{1, 2, 4, 8, 16\}$ therefore goes far beyond the physical val
 **Decision: the mass error is a point mass at the centre of mass.** The inertia about the centre of mass is unchanged and the centre of mass does not move. A real payload would also change the inertia and, if mounted off-centre, move the centre of mass, adding a torque bias. Those are different mismatches and are excluded, so that "mass error" tests exactly what entry 04 analysed: a gain and bias error on the vertical channel.
 
 **Feasibility.** Hover inside the input box needs $f_{\min} \le m'g/4 \le f_{\max}$, i.e. $0.18 \le s_m \le 1.69$.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $m'g/4$ | Hover thrust per rotor at the true mass | N |
+| $s_m$ | Mass severity, $m'/m$ | none |
+| $f_{\min}$, $f_{\max}$ | Lowest and highest thrust per rotor | N |
 
 **Severity grid** $s_m \in \{0.8, 0.9, 1.1, 1.2, 1.3\}$, normalised by what the mass change does to authority:
 
@@ -106,6 +162,14 @@ The grid of combinations is the product mass $\{1, 1.2\}$ × drag $\{1, 4\}$ × 
 ## 7. Assumption 2: the admissible set Θ
 
 **Method.** For each grid point, the linear closed loop of entry 06 (implementation b, with the controller's internal lag model) is built with the perturbed plant. Mass and drag are linearised about the perturbed plant's *own* trim: thrust $m'g$, so the input gain becomes $1/m'$ while the tilt coupling stays $g$, and drag adds $-d/m'$ on the velocities. The loop is stable if its spectral radius is below 1. Nonlinear closed-loop tests with the constrained QP then confirm representative points (section 8).
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| Θ | Admissible set: the mismatches for which the nominal loop is stable | — |
+| $m'g$ | Trim thrust of the perturbed plant | N |
+| $1/m'$ | Gain from thrust to vertical acceleration | 1/kg |
+| $-d/m'$ | Damping that drag adds to the velocities | 1/s |
+| spectral radius | Largest eigenvalue magnitude of the discrete closed loop; below 1 means stable | none |
 
 **Single mismatches.**
 
@@ -136,6 +200,14 @@ The delay margins $\text{PM}/\omega_c$ reproduce the combined cliffs. The two di
 - **A slower motor lowers the crossover but loses phase** (24.9° left). The two effects nearly cancel, which is why ×1.5 costs only 2 ms of delay margin.
 
 **The cause of the higher gain is the plant's own motor, not the estimate.** At 100 rad/s, the loop gain rises by a factor of 1.93 for the ×0.5 motor. That is exactly the ratio of the motor's own attenuation, $|1 + j\omega\tau_m| / |1 + j\omega\tau_m/2| = 1.93$: a faster motor simply passes more of the high-frequency command through. A counterfactual settles the role of the estimate. In it, the controller reads the *true* delivered thrust instead of its estimate. Its delay cliffs are 7.5 ms (×0.5), 15.3 ms (×1) and 15.9 ms (×1.5), so the same asymmetry appears without any estimate at all. **The hypothesis is therefore refuted as stated.** The estimate is not the cause; it actually *protects* the delay margin (24.6 ms against 15.3 ms with measured thrust). It is an internal model that the injected delay does not reach, so the controller's own idea of the thrust is not corrupted by the delay.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\omega$ | Frequency, here 100 rad/s | rad/s |
+| $j$ | Imaginary unit | none |
+| $\lvert 1 + j\omega\tau_m\rvert$ | Factor by which a lag of time constant $\tau_m$ attenuates a signal at $\omega$ | none |
+| $\omega_c$ | Crossover frequency (table above) | rad/s |
+| PM | Phase margin (table above); in radians when divided by $\omega_c$ | rad |
 
 **The admissible set**, for this study, is the set of grid points above that are stable: all single-mismatch points except the six listed as unstable, and 32 of the 36 combinations. It is a set of verified points, not a region. Between grid points stability is plausible from the smooth trend of the spectral radius, but not certified.
 

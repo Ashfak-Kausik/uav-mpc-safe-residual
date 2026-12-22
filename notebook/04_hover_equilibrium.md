@@ -32,9 +32,29 @@ An equilibrium is a state at which every rate is zero, so that the vehicle left 
 
 **From $\dot{\mathbf{p}} = \mathbf{0}$:** we need $\mathbf{v} = \mathbf{0}$, the vehicle is not translating. The position itself is unconstrained.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf f$, $\mathbf f^{\text{cmd}}$ | Delivered and commanded rotor thrusts, four each | N |
+| $\tau_m$ | Motor time constant | s |
+| $\boldsymbol{\omega}$ | Body angular velocity | rad/s |
+| $\boldsymbol{\tau}$ | Body torque | N·m |
+| $\mathbf{q}$ | Orientation quaternion, body to world | none |
+| $\mathbf{p}$, $\mathbf{v}$ | Position and linear velocity, world frame | m, m/s |
+| $T$ | Total thrust | N |
+| $m$, $g$ | Mass and gravitational acceleration | kg, m/s² |
+| $\mathbf{b}_3$ | Thrust direction in the world frame | none |
+| $\mathbf{e}_3$ | World up, $(0, 0, 1)$ | none |
+
 Inverting entry 01's mixer at $T = mg$, $\boldsymbol{\tau} = \mathbf{0}$ gives the trim rotor thrusts, commanded and delivered alike:
 
 $$\boxed{\;f_i^{\text{hover}} = f_i^{\text{cmd,hover}} = \frac{mg}{4}, \quad i = 1,\dots,4\;}$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $f_i^{\text{hover}}$ | Delivered thrust of rotor $i$ in hover | N |
+| $f_i^{\text{cmd,hover}}$ | Commanded thrust of rotor $i$ in hover | N |
+| $mg$ | Weight | N |
+| $i$ | Rotor number, 1 to 4 | none |
 
 Every rotor carries a quarter of the weight. This is the answer we expected, and getting it out of the machinery rather than assuming it is the point.
 
@@ -66,9 +86,26 @@ Define the thrust-to-weight ratio $\text{TWR} = 4f_{\max}/(mg)$ and the floor ra
 
 $$\tau_x^{\max}\big|_{\text{hover}} = a\,\min\!\big(4f_{\max} - mg,\; mg - 4f_{\min}\big) \;\overset{f_{\min}=0}{=}\; a\,mg \cdot \min\!\big(1,\; \text{TWR} - 1\big).$$
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\tau_x^{\max}$ at hover | Largest roll torque available while total thrust stays at $mg$ (pitch is the same) | N·m |
+| $a$ | Effective moment arm of each rotor, $l/\sqrt2$ | m |
+| $f_{\max}$, $f_{\min}$ | Highest and lowest thrust per rotor | N |
+| $4f_{\max} - mg$ | Headroom from hover up to the ceiling, all rotors together | N |
+| $mg - 4f_{\min}$ | Room from hover down to the floor, all rotors together | N |
+| $\min(\cdot,\cdot)$ | The smaller of the two: whichever limit is reached first | — |
+| TWR | Thrust-to-weight ratio, $4f_{\max}/(mg)$ | none |
+| $=$ with $f_{\min}{=}0$ above it | Equality that holds only if the floor were zero | — |
+
 [checks/check_01_mixer.py](checks/check_01_mixer.py) and [checks/check_04_hover.py](checks/check_04_hover.py) check this against exact linear programs. The two limits bind together when $4f_{\max} - mg = mg - 4f_{\min}$, which is the **authority knee**
 
 $$\text{TWR}_{\text{knee}} = 2 - \frac{f_{\min}}{f_{\text{hover}}} = 1.82 .$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\text{TWR}_{\text{knee}}$ | Thrust-to-weight ratio at which ceiling and floor bind together | none |
+| $f_{\min}$ | Lowest thrust per rotor | N |
+| $f_{\text{hover}}$ | Hover thrust per rotor, $mg/4$ | N |
 
 Above the knee, the binding limit is the *floor*: the descending pair reaches $f_{\min}$ before the ascending pair reaches its ceiling, and extra TWR buys no further torque at hover. Below the knee, the *ceiling* binds first and authority scales with the margin above hover. With $f_{\min} = 0$ the knee would sit at TWR = 2. The firmware's floor moves it down to 1.82.
 
@@ -82,6 +119,14 @@ The whole calculation is evaluated *at hover*. Away from hover the available tor
 **Yaw authority** has the identical structure with $c_{\tau f}$ in place of $a$:
 
 $$\tau_z^{\max}\big|_{\text{hover}} = c_{\tau f}\,\min\!\big(4f_{\max} - mg,\; mg - 4f_{\min}\big), \qquad \frac{\tau_z^{\max}}{\tau_x^{\max}} = \frac{c_{\tau f}}{a} = 0.215 .$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\tau_z^{\max}$ at hover | Largest yaw torque available while total thrust stays at $mg$ | N·m |
+| $\tau_x^{\max}$ | Largest roll torque, from above | N·m |
+| $c_{\tau f}$ | Torque-to-thrust ratio of a rotor (entry 01) | m |
+| $a$ | Effective moment arm | m |
+| $c_{\tau f}/a$ | How much weaker yaw is than roll | none |
 
 Converting torques to angular accelerations divides by the relevant inertia, and here the two effects compound in the same direction: yaw is driven by the smaller constant *and* resisted by the larger inertia ($I_{zz} = 1.77\,I_{xx}$). The available yaw angular acceleration is $0.215/1.77 = 0.12$ of the roll angular acceleration. Entry 03 predicted yaw would be the first axis to run out; this is the number behind that prediction.
 
@@ -97,6 +142,17 @@ $$t_{\text{att}} = \sqrt{\frac{I_{xx}}{a\,m\,g}} \approx 42\ \text{ms},$$
 
 the time scale on which the vehicle can reorient. Every time in the problem is normalised by it, or by the closed-loop crossover frequency $\omega_c$ once entry 06 fixes the controller: the motor time constant ($\tau_m/t_{\text{att}} = 1.53$), the delay, the control period $\Delta t/t_{\text{att}}$, and the horizon $T_{\text{horizon}}/t_{\text{att}}$.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $t_{\text{att}}$ | Attitude time scale | s |
+| $I_{xx}$ | Moment of inertia about body x | kg·m² |
+| $a$ | Effective moment arm | m |
+| $m$, $g$ | Mass and gravitational acceleration | kg, m/s² |
+| $\omega_c$ | Crossover frequency of the closed loop (entry 06) | rad/s |
+| $\tau_m$ | Motor time constant | s |
+| $\Delta t$ | Control period (entry 05) | s |
+| $T_{\text{horizon}}$ | Length of the MPC's prediction horizon; not a thrust | s |
+
 The value $\tau_m/t_{\text{att}} = 1.53$ is the quantitative reason behind decision Q1. On this vehicle the motor is slower than the attitude dynamics it drives. A model that ignored it would be mismatched before anything is injected. Any threshold in our supervisor should be expressed in these quantities, not in newtons and metres.
 
 ---
@@ -109,9 +165,22 @@ Take a small perturbation about hover. Write the quaternion in its small-angle f
 
 $$\mathbf{b}_3 \approx \begin{bmatrix} \delta\theta \\ -\delta\phi \\ 1 \end{bmatrix}$$
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\delta\phi$, $\delta\theta$, $\delta\psi$ | Small roll, pitch and yaw deviations from level | rad |
+| $\mathbf{b}_3$ | Thrust direction, world frame, to first order | none |
+| $\approx$ | Equal to first order in the small deviations | — |
+
 Substituting that into entry 02's core equation and writing $T = mg + \delta T$, the three translational channels decouple to first order:
 
 $$\ddot{x} \approx g\,\delta\theta, \qquad \ddot{y} \approx -g\,\delta\phi, \qquad \ddot{z} \approx \frac{\delta T}{m}$$
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\ddot x$, $\ddot y$, $\ddot z$ | Acceleration along world x, y and z | m/s² |
+| $\delta\theta$, $\delta\phi$ | Small pitch and roll deviations | rad |
+| $\delta T$ | Deviation of total thrust from $mg$ | N |
+| $g$, $m$ | Gravitational acceleration and mass | m/s², kg |
 
 Read the signs against our conventions and they check out: positive pitch is nose down, which tilts thrust forward and accelerates along positive x; positive roll lifts the left side, which tilts thrust to the right and accelerates along negative y. These are the same signs entry 01's mixer produces, arrived at from the opposite direction, which is a useful consistency check on the whole chain.
 
@@ -125,6 +194,16 @@ Now push through the attitude dynamics, $\delta\ddot{\theta} = \tau_y / I_{yy}$ 
 | Lateral, from *commanded* pitch torque (lag in the nominal model) | — | 5 | $\dfrac{g}{I_{yy}s^4(\tau_m s + 1)}$ |
 | Vertical, from *commanded* collective thrust | — | 3 | $\dfrac{1}{m s^2(\tau_m s + 1)}$ |
 | Yaw, from torque | $\ddot\psi = \tau_z / I_{zz}$ | 2 | $\dfrac{1}{I_{zz}s^2}$ |
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $s$ | Laplace variable; each $1/s$ is one integration | 1/s |
+| $x^{(4)}$ | Fourth time derivative of $x$ | m/s⁴ |
+| $\tau_y$, $\tau_z$ | Pitch and yaw torque | N·m |
+| $I_{yy}$, $I_{zz}$ | Moments of inertia about body y and z | kg·m² |
+| $\tau_m s + 1$ | Pole of the motor lag; $\tau_m$ is the motor time constant | none |
+| $\delta f_i$, $\delta f_i^{\text{cmd}}$ | Deviations of delivered and commanded thrust of rotor $i$ from hover | N |
+| $\ddot\psi$ | Yaw angular acceleration | rad/s² |
 
 Three observations we will use directly.
 
@@ -144,6 +223,14 @@ This is the section the entry exists for. We take our four perturbations and ask
 
 $$\Delta\ddot{z} = \frac{mg}{m'} - g = -g\,\frac{\Delta m}{m + \Delta m}.$$
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\Delta\ddot z$ | Vertical acceleration caused by the mass error; negative means sinking | m/s² |
+| $m$ | Mass the controller believes | kg |
+| $m'$ | True mass, $m + \Delta m$ | kg |
+| $\Delta m$ | Mass error | kg |
+| $g$ | Gravitational acceleration | m/s² |
+
 This is an **open-loop** statement: it is what would happen if the controller kept applying exactly $mg$. A feedback controller does not do that. It raises thrust in proportion to the altitude error, so the closed loop settles where the extra thrust balances the extra weight:
 - **Without a disturbance model (primary):** a constant altitude offset, roughly $\Delta m\,g$ divided by the vertical feedback gain of the MPC.
 - **With one (offset-free baseline):** zero offset.
@@ -154,15 +241,37 @@ In both cases the mismatch is a constant bias on the vertical channel, which has
 
 $$\delta\theta_{\text{trim}} \approx \frac{d_x v}{mg}.$$
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\delta\theta_{\text{trim}}$ | Steady tilt needed to hold a constant velocity against drag | rad |
+| $d_x$ | Drag coefficient along body x (entry 01); the plain $d$ below is the same coefficient for x and y alike | N·s/m |
+| $v$ | Constant forward speed; $v_{\max}$ is the highest on the trajectory | m/s |
+| $mg$ | Weight | N |
+| $\mathbf R\mathbf D\mathbf R^\top\mathbf v$ | Full drag model of entry 01, with $\mathbf D$ the matrix of drag coefficients | N |
+
 With the order-of-magnitude drag of entry 01 this is about 0.025 rad (1.4°) per m/s. The exact trim with the full $\mathbf R\mathbf D\mathbf R^\top\mathbf v$ model agrees to 0.2 percent up to 2 m/s ([checks/check_04_hover.py](checks/check_04_hover.py)). So drag is a **velocity-dependent, lateral-channel** mismatch acting at the end of the four-integrator chain, and it is **small** on this vehicle at moderate speed. Its severity is normalised as $d\,v_{\max}/(mg)$, the trim tilt at the fastest point of the trajectory.
 
 **Motor lag: does not move the equilibrium; on this vehicle the mismatch is an error in the time constant.** A first-order lag has *no* effect at equilibrium: in steady state $f = f_{\text{cmd}}$ and every condition above is unchanged. An equilibrium analysis is entirely blind to it. Because the nominal model now contains the identified lag (decision Q1), the mismatch we study is an **error in $\tau_m$**: the true time constant differs from the modelled one, for example by ±30–50 percent. A *slower* true motor than modelled adds unmodelled phase lag at the entrance to the lateral chain. A faster one removes some, and is expected to be benign.
 
 The unmodelled phase lag at a frequency ω is $\arctan(\tau_m^{\text{true}}\omega) - \arctan(\tau_m^{\text{nom}}\omega)$. Since the lateral chain has no margin to spare, this consumes phase margin directly, and there is a value of $\tau_m^{\text{true}}$ at which the margin reaches zero. That value is the **cliff**. The physically meaningful group is $\tau_m\,\omega_c$, the lag measured against the closed-loop crossover ω_c, which sets the phase loss. The ratio to the horizon, $\tau_m/T_{\text{horizon}}$, plays a different, secondary role: it measures how much of the lag's response the MPC's prediction covers. An earlier version of this entry used the horizon ratio as the cliff's location, and that mixed the two.
 
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\omega$ | Frequency of a signal, not the body angular velocity | rad/s |
+| $\tau_m^{\text{true}}$ | Time constant of the real motor | s |
+| $\tau_m^{\text{nom}}$ | Time constant the MPC's model assumes | s |
+| $\arctan(\tau_m\omega)$ | Phase lag of a first-order lag at frequency $\omega$ | rad |
+| $\omega_c$ | Closed-loop crossover frequency | rad/s |
+| $T_{\text{horizon}}$ | Length of the prediction horizon | s |
+
 A residual that accurately predicts the effect of an unmodelled lag **can still destabilise the loop**. The correction it requests must travel through the very channel the lag has degraded, and requesting more aggressive action through a phase-deficient loop is the standard recipe for driving it unstable. Accuracy is irrelevant to this failure mode. This was the "hurts" regime of the earlier study. Two things now weaken the prediction, and we record them rather than hide them. First, with the identified lag in the nominal model, the remaining unmodelled lag is smaller than the full lag the earlier study faced. Second, with injection at the reference, the correction passes through the constraint-aware MPC and the closed-loop transfer $T_{ry}$ (entry 02, table b), not around them. **The "hurts" regime may therefore weaken or vanish for lag errors.** If it does, that is a finding, not a failure.
 
 **Delay: the same character as lag, but worse, and still a pure mismatch.** A pure input delay also leaves the equilibrium untouched and also attacks phase margin, but its phase lag $\omega T_d$ grows linearly with frequency without bound, rather than saturating at 90 degrees. The nominal model does not contain it (decision Q1). We expect it to behave like an unmodelled lag with an earlier cliff, and it is now the more likely of the two to show the "hurts" regime.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $T_d$ | Actuation delay (written $D$ from entry 05 onward) | s |
+| $\omega T_d$ | Phase lag of that delay at frequency $\omega$ | rad |
 
 **A further caveat on lag and delay corrections.** Neither moves the equilibrium, so neither has a steady-state effect. A correction computed as "the reference offset that cancels the mismatch at steady state" therefore has nothing to cancel for them. The definition of the correct reference correction for a zero-DC mismatch is an open problem, and it is the critical one for entry 08 (see [decisions.md](decisions.md), "Critical open problem F-2").
 
