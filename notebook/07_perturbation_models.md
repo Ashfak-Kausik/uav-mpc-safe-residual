@@ -2,6 +2,8 @@
 
 *Derivation notebook, entry 07. Defines exactly how each of the four mismatches enters the simulated plant, normalises each severity against the vehicle's own limits and against the nominal controller's cliffs, and verifies Assumption 2 numerically over the resulting grids. The plant is implemented in [checks/plant07.py](checks/plant07.py), and every number is computed in [checks/check_07_perturbations.py](checks/check_07_perturbations.py). The controller is the nominal MPC of entry 06 in implementation (b), with the one-period computation delay modelled.*
 
+> **Corrected 2026-12-28 (full inertia).** The numbers in this entry were computed for a plant with the MPC's *diagonal* inertia. The simulated plant has the *full* matrix (entry 03). The old numbers are kept where they stand; section 10 gives the corrected ones and supersedes them.
+
 ---
 
 ## Why this entry exists
@@ -247,12 +249,42 @@ The nonlinear plant crosses its cliffs where the linear analysis says it should,
 
 ---
 
+## 10. Correction (2026-12-28): full inertia in the linear analysis
+
+Section 1 always gave the plant the full inertia matrix, and the nonlinear runs of section 8 used it. The *linear* analysis of section 7 did not: it used the diagonal. The corrected values follow. The reason is in entry 06, section 12: about one mixed roll-pitch axis the body is 5 percent lighter than the MPC believes.
+
+**Θ does not change.** Every single-mismatch point keeps its verdict, and **32 of the 36 combinations are still stable**; the unstable four are the same ones (lag ×0.5 with 20 ms). The room to the cliffs shrinks.
+
+| Quantity | Diagonal (superseded) | Full matrix (valid) |
+|---|---|---|
+| Delay cliff | 24.6 ms | **23.05 ms** |
+| 20 ms, as a fraction of the cliff | 0.81 | **0.87** |
+| 30 / 40 / 60 / 80 ms, as a fraction | 1.22 / 1.62 / 2.44 / 3.25 | **1.30 / 1.74 / 2.60 / 3.47** |
+| Lag cliffs | 0.186 and 2.86 | **0.213 and 2.80** |
+| Delay cliff with lag ×0.5 | 15.8 ms | **13.5 ms** |
+| Delay cliff with lag ×1.5 | 22.7 ms | **22.2 ms** |
+| Delay cliff with lag ×2 | 16.2 ms | **15.9 ms** |
+| Largest cut of the delay cliff by a ±50 % lag error | 36 % | **41 %** |
+| Delay cliff at the worst combination (drag ×4, lag ×1.5) | 22.4 ms | **21.8 ms** |
+| Delay cliffs with measured thrust, lag ×0.5 / ×1 / ×1.5 | 7.5 / 15.3 / 15.9 ms | **7.2 / 14.2 / 14.5 ms** |
+| Gain to tilt, no mismatch / 10 ms / 20 ms | 1.75 / 1.74 / 4.0 rad/m | **1.78 / 1.77 / 5.8 rad/m** |
+| Gain to tilt at 22 ms (24 ms is now beyond the cliff) | 7.4 rad/m | **17.8 rad/m** |
+| Gain to tilt, lag ×1.5 / ×2 / ×2.7 | 1.86 / 3.2 / 19.6 rad/m | **1.93 / 3.4 / 32.9 rad/m** |
+
+**The room at the edge of Θ is small.** The worst combination has 20 ms of delay against a cliff of 21.8 ms: 1.8 ms of room. 20 ms alone has 3.0 ms.
+
+**The mechanism of section 7 stands.** A faster motor still raises the crossover at an unchanged phase margin (roll 25.3 to 43.1 rad/s, 35.5° and 38.7°). But the roll loop alone no longer reproduces the cliffs (15.6, 24.5 and 22.7 ms). The coupled loop does: 13.5, 23.05 and 22.2 ms.
+
+**The buffer of [checks/plant07.py](checks/plant07.py) was one plant step short** (corrected 2026-12-28). It put the new command in and read the oldest one in the same step, from a list of $D/h$ entries. A command therefore waited $D/h - 1$ steps: "20 ms" was 19 ms, and "1 ms" was none. The list now holds $D/h + 1$ entries at that moment, so $D$ is exactly $D$. Only the nonlinear delay runs of section 8 used it.
+
+---
+
 ## What this entry commits us to, and what is open
 
 **Committed.**
 - **The plant's actuator chain**, in order: clipped command → modelled computation delay → injected delay buffer (1 ms resolution) → motor lag → mixer → rigid body with full inertia, rotor drag and mass.
 - **Lag:** thrust form as the primary plant, matching the model and the identification; rotor-speed form as a structural variant, identical for small signals and asymmetric for large steps (70 ms up, 50 ms down, against 65 ms). Grid 0.15–4 $\tau_m$.
-- **Delay:** plant-only buffer. Grid $\{0.5, \dots, 8\}\,\Delta t$, reported as a fraction of the 24.6 ms cliff.
+- **Delay:** plant-only buffer. Grid $\{0.5, \dots, 8\}\,\Delta t$, reported as a fraction of the 24.6 ms cliff (**corrected: 23.0 ms**, section 10).
 - **Drag:** the Förster model, scaled with rotor speed, absent from the nominal plant. Grid ×1–×16, normalised by $m/d$ = 96 $t_{\text{att}}$ and 0.025 rad of trim tilt per m/s.
 - **Mass:** a point mass at the centre of mass (inertia and centre of mass unchanged). Grid 0.8–1.3, normalised by effective TWR and headroom. Feasible range 0.18–1.69.
 - **Combinations:** 36 points.

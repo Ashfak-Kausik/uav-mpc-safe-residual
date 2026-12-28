@@ -2,7 +2,7 @@
 
 **Safe Adaptive Dynamic Programming for Supervising Residual-Augmented Quadrotor MPC**
 
-> **Status:** Phase 1 of 8 complete: first-principles dynamics (notebook 00 to 04), audited and corrected ([`notebook/99_audit.md`](notebook/99_audit.md)), with design decisions logged in [`notebook/decisions.md`](notebook/decisions.md). In progress: the theory entries (05 to 10 of 05 to 15 are written) and Phase 2 (the MuJoCo plant is built and verified; RotorPy is next). No controller, network, or supervisor code exists yet. See [Roadmap](#8-roadmap-and-status).
+> **Status:** Phase 1 of 8 complete: first-principles dynamics (notebook 00 to 04), audited and corrected ([`notebook/99_audit.md`](notebook/99_audit.md)), with design decisions logged in [`notebook/decisions.md`](notebook/decisions.md). In progress: the theory entries (05 to 10 of 05 to 15 are written), Phase 2 (the MuJoCo plant is built and verified; RotorPy is next) and Phase 3 (the nominal MPC is built, flies hover, step, line, circle and figure-eight in MuJoCo with 0.065 mm RMS on the figure-eight, and is frozen since 2026-12-29). No network or supervisor code exists yet. See [Roadmap](#8-roadmap-and-status).
 
 A learned residual model can make a quadrotor model predictive controller (MPC) better, leave it unchanged, or make it worse. This project asks **how much of a learned correction the controller should use at each moment**, and whether that decision can itself be learned with a guarantee that it does not degrade the nominal design.
 
@@ -137,7 +137,7 @@ These are targets, not established results.
 
 **Mismatches.** Mass, rotor drag, an error in the motor time constant, and actuation delay, individually and in combination, with severities normalized to the vehicle's own limits and to the nominal loop's stability boundaries ([notebook 07](notebook/07_perturbation_models.md)).
 - **Admissible set.** It is verified numerically. The nominal loop is stable for every mass and drag level studied, for motor-lag errors from 0.3 to 2 times the modelled time constant, and for injected delays up to two control periods.
-- **Interaction.** A lag error narrows the delay margin: a motor 50 % faster than modelled cuts it from 24.6 ms to 15.8 ms.
+- **Interaction.** A lag error narrows the delay margin: a motor 50 % faster than modelled cuts it from 23.0 ms to 13.5 ms.
 - **Stress tests.** The points outside the admissible set.
 
 **Baselines.**
@@ -159,7 +159,7 @@ These are targets, not established results.
 
 All baselines get an equal tuning budget.
 
-**Metrics.** RMS and peak tracking error, fraction of time in actuator saturation, number of constraint violations, per-step supervisor computation time on a CPU, and AUC of the analytic bounds versus ensemble variance for classifying helpful and harmful corrections. Results are reported over at least ten seeds with confidence intervals. The tracking error at zero injected mismatch, caused by discretization and the deliberate model simplifications alone, is measured first as a noise floor, and no effect below it is claimed.
+**Metrics.** RMS and peak tracking error, fraction of time in actuator saturation, number of constraint violations, per-step supervisor computation time on a CPU, and AUC of the analytic bounds versus ensemble variance for classifying helpful and harmful corrections. Results are reported over at least ten seeds with confidence intervals. The tracking error at zero injected mismatch, caused by discretization and the deliberate model simplifications alone, is measured first as a noise floor, and an effect is claimed only if it is clearly larger than both that floor and the simulator error. For the frozen nominal controller the floor is 0.065 mm on the figure-eight and 0.019 mm on the circle; the simulator error is 0.019 and 0.007 mm.
 
 **Generalization and ablations.** Unseen mismatch magnitudes and combinations, and one mismatch type held out in rotation. Ablations remove each hard bound and each trust-state component in turn.
 
@@ -179,8 +179,8 @@ Notebook entry 04 classifies the four mismatches from an equilibrium analysis al
 | Delay | No, it removes phase margin faster | Lateral, at the entrance of a four-integrator chain | Hurts, with an earlier threshold | As lag error |
 
 With the nominal controller fixed (notebook 06), these predictions were re-registered quantitatively ([decisions.md](notebook/decisions.md)). The numbers below are for the implementation the hardware will run, in which the one-period computation delay is modelled by the MPC:
-- **Delay:** the nominal loop loses stability at 24.6 ms of injected delay (2.5 control periods), beyond the modelled computation delay. On hardware this budget is shared with the still unmeasured state-estimation latency.
-- **Motor-lag error:** the nominal loop loses stability only when the true motor time constant exceeds 2.9 times the modelled one (or falls below 0.19 times it). Within a ±50 % lag error it stays stable. Lag error is therefore the benign control case, and any harm from it would have to come from the correction path itself. Delay is the primary destabilizing case.
+- **Delay:** the nominal loop loses stability at 23.0 ms of injected delay (2.3 control periods), beyond the modelled computation delay. (Corrected from 24.6 ms on 2026-12-28: the first MuJoCo flights contradicted it, because the analysis had given the plant the MPC's simplified inertia.) On hardware this budget is shared with the still unmeasured state-estimation latency.
+- **Motor-lag error:** the nominal loop loses stability only when the true motor time constant exceeds 2.8 times the modelled one (or falls below 0.21 times it). Within a ±50 % lag error it stays stable. Lag error is therefore the benign control case, and any harm from it would have to come from the correction path itself. Delay is the primary destabilizing case.
 - **Mass:** +10 % mass leaves a 53 mm altitude offset.
 - **Drag:** on a 1 m/s ramp, drag adds only 24 mm to a 0.48 m lag that is intrinsic to set-point tracking.
 
@@ -212,7 +212,7 @@ Each phase has an understanding gate (the reasoning can be explained in plain la
 | 1 | Quadrotor dynamics from first principles: frames, 13-state model with motor lag, mixer, constraint polytope, hover equilibrium, linearization; audit | | **Done** (notebook 00 to 04, 99) |
 | 1b | Theory before code: discretization (05), nominal MPC (06), perturbation models (07), reference shaping (08), realizability ratio (09), loop-gain bound (10), barrier bound (11), soft-layer problem (12), safe policy improvement (13), theorems (14), baselines and evaluation protocol (15) | | **In progress** (05 to 10 written; 11 to 15 to do) |
 | 2 | Simulator interface for the Crazyflie 2.1+ (MuJoCo with rotor-level actuation, RotorPy); command and response validation against the derived equations | | **In progress** (reference plant and MuJoCo interface done and verified; RotorPy to do) |
-| 3 | MPC-for-tracking, built term by term; validation on hover, line, circle, figure-eight | | Planned |
+| 3 | Trajectory-tracking MPC, built term by term; validation on hover, line, circle, figure-eight | | **Flown in MuJoCo; controller frozen** ([results](experiments/phase3c_results.md), [decision](notebook/decisions.md)); on-board solve time not measured |
 | 4 | Mismatch characterization; reference-level injection of an oracle correction | RQ1 | Planned |
 | 5 | Residual ensemble with uncertainty; reference-shift mapping; trajectory-level holdouts | | Planned |
 | 6 | Hard layer: realizability ratio, closed-loop gain and small-gain bound, barrier bound; regime map; Target Result 1 | RQ2 | Planned |
@@ -234,9 +234,12 @@ uav-mpc-safe-residual/
 ├── README.md
 ├── requirements.txt            pinned Python packages
 ├── pytest.ini
-├── src/                        reference plant (plant, mixer, rotation, params) and MuJoCo interface (sim_mujoco)
-├── tests/                      standing tests of both plants
-├── experiments/                view_sim.py: watch the open-loop command responses
+├── configs/                    settings of the Phase 3 flights
+├── src/                        reference plant (plant, mixer, rotation, params), MuJoCo interface (sim_mujoco), plans,
+│                               nominal MPC (linear_model, nominal_mpc), closed-loop runner and loop analysis
+├── tests/                      standing tests of both plants, the plans, the MPC and the closed loop
+├── experiments/                Phase 3, 3b and 3c: predictions, flight scripts and results (phase3c_results.md is current);
+│                               view_flight.py: watch the controller fly; view_sim.py: open-loop command responses
 ├── third_party/                unmodified Menagerie Crazyflie model (MIT), with its source commit
 └── notebook/
     ├── 00_state_and_frames.md
@@ -264,9 +267,10 @@ The notebook is the single source of truth for every technical statement; this R
 python3.13 -m venv .venv313
 PYTHONPATH= .venv313/bin/pip install -r requirements.txt      # Windows: .venv313\Scripts\pip install -r requirements.txt
 
-PYTHONPATH= .venv313/bin/python -m pytest -v                                  # plant and simulator tests
+PYTHONPATH= .venv313/bin/python -m pytest -v                                  # plant, simulator and MPC tests
 (cd notebook/checks && PYTHONPATH= ../../.venv313/bin/python run_all.py)      # derivation checks
-PYTHONPATH= LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6 .venv313/bin/python experiments/view_sim.py   # viewer
+PYTHONPATH= LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6 .venv313/bin/python experiments/view_flight.py   # watch the flights
+PYTHONPATH= LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6 .venv313/bin/python experiments/view_sim.py   # open-loop responses
 ```
 
 - `PYTHONPATH=` is needed only where a sourced ROS setup puts Python 3.10 packages on the path; pytest then fails at start-up.
@@ -276,7 +280,7 @@ PYTHONPATH= LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6 .venv313/bin/pyt
 Planned, added as each phase begins:
 
 ```
-src/           RotorPy interface, MPC, reference shaping, perturbations, realizability,
+src/           RotorPy interface, reference shaping, perturbations, realizability,
                residual ensemble, supervisor (hard and soft layers), harness
 configs/       one configuration file per reproducible run
 experiments/   sweep specifications (regime map, oracle tests, stress tests)
@@ -300,10 +304,10 @@ tests/         supervisor invariants
 These are tracked here so that they are settled by evidence and not by assumption.
 
 - *Resolved in notebook 08:* the correct reference correction for a mismatch with no steady-state effect (motor-lag error, delay). It is the oracle correction along the trajectory, zero on set-points.
-- Which mechanism dominates under motor-lag error and delay at the reference injection point: saturation or loop gain? The linear analysis predicts that on smooth trajectories these mismatches cost only about a millimetre of tracking. A learned correction can then gain little, while its state dependence can cost stability margin. Phase 4 tests this with the oracle on the nonlinear plant.
-- *Measured in notebook 10:* the small-gain bound over a fixed mismatch set. The loop gain is 1.0 nominally and 13.4 at the worst admissible combination, and for linear corrections the bound is only 1.00–2.9× conservative (tight at the nominal set point). The generic product with a network Lipschitz constant is nearly vacuous (trust ≤ 0.25 where 4.8 or more is safe); the structured bound allows full trust everywhere tested. Still open: how much narrowing the mismatch set online recovers, and how well the linear bound covers the nonlinear plant.
-- *Measured in notebook 09:* the realizability ratio's error. Against the physical linear-program answer it is within 0.032 and never above it. Against the exact transmission ratio it is exact without active constraints, but over-optimistic in about a quarter of aggressive cases with constraints active. Still open: its on-board cost, and its behaviour on the nonlinear plant with the oracle corrections.
-- How much plan preview the learned correction needs. The oracle recovers 95 % of its benefit with about 0.5 s of preview. A correction computed from past errors alone makes tracking worse.
+- Which mechanism dominates under motor-lag error and delay at the reference injection point: saturation or loop gain? The linear analysis predicts that on smooth trajectories these mismatches cost only about a millimetre of tracking, and MuJoCo confirms it for delay (0.8 mm at 20 ms on the figure-eight). Such effects are measured only as paired flights, with and without the fault. A learned correction can then gain little, while its state dependence can cost stability margin. Phase 4 tests this with the oracle on the nonlinear plant.
+- *Measured in notebook 10:* the small-gain bound over a fixed mismatch set. The loop gain is 1.07 nominally and 16.6 at the worst admissible combination, and for linear corrections the bound is only 1.07–2.9× conservative. The generic product with a network Lipschitz constant is nearly vacuous (trust ≤ 0.25 where 4.8 or more is safe); the structured bound allows full trust everywhere tested. Still open: how much narrowing the mismatch set online recovers, and how well the linear bound covers the nonlinear plant.
+- *Measured in notebook 09:* the realizability ratio's error. Against the physical linear-program answer it is within 0.048 and never above it. Against the exact transmission ratio it is exact without active constraints, but over-optimistic in about a quarter of aggressive cases with constraints active. Still open: its on-board cost, and its behaviour on the nonlinear plant with the oracle corrections.
+- How much plan preview the learned correction needs. With about 0.5 s of preview the oracle removes 93 % of the error caused by a 20 ms delay. A correction computed from past errors alone makes tracking worse.
 - The vehicle's maximum thrust (thrust-to-weight ratio 1.69 from the firmware, against up to about 2.5 in other sources) must be re-identified on a bench, under the flight firmware's thrust configuration, together with the motor time constant. With the firmware's thrust floor, the authority knee sits at a thrust-to-weight ratio of 1.82. Below it, as now, torque authority is limited by the rotor ceiling (84 % of the floor-limited value), so saturation is active more often. The bench test may move the vehicle across the knee.
 - Non-degradation is guaranteed only in expectation over the training distribution. How does the learned policy behave under a shifted distribution?
 

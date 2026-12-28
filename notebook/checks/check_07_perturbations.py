@@ -17,7 +17,7 @@ t_att, tau = D["t_att [s]"], P.tau_m
 def lin_plant(mass_ratio=1.0, drag_scale=0.0, tau_ratio=1.0):
     """Hover linearisation of the perturbed plant about ITS OWN trim (thrust m'g): the input gain becomes
     1/m', the tilt coupling stays g, drag adds -d/m' on the velocities, the lag uses the true tau."""
-    A, B = continuous(tau=tau * tau_ratio)
+    A, B = continuous(tau=tau * tau_ratio, I=P.I_full)
     mp = P.m * mass_ratio
     A[5, 12:16] = 1 / mp
     d = drag_scale * D_HOVER
@@ -91,11 +91,11 @@ lag_tab = {s: (round(s * tau * 1e3), round(s * tau / t_att, 2), round(s * tau / 
 print("   lag grid (ms, /t_att, /T_horizon):", lag_tab)
 rep.check("lag grid: 0.15x = 10 ms = 0.23 t_att; 1x = 65 ms = 1.53 t_att = 0.32 T_h; 4x = 259 ms = 6.11 t_att = 1.29 T_h",
           lag_tab[0.15] == (10, 0.23, 0.05) and lag_tab[1.0] == (65, 1.53, 0.32) and lag_tab[4.0] == (259, 6.11, 1.29))
-cliff_b = 0.02462
+cliff_b = 0.02305          # implementation (b), full inertia (entry 06, section 12); 0.02462 before 2026-12-28
 del_tab = {k: round(k * DT / cliff_b, 2) for k in (0.5, 1, 1.5, 2, 3, 4, 6, 8)}
-print("   delay grid as a fraction of the 24.6 ms cliff:", del_tab)
-rep.check("delay grid as a fraction of its cliff: 2 dt = 0.81, 3 dt = 1.22, 8 dt = 3.25",
-          del_tab[2] == 0.81 and del_tab[3] == 1.22 and del_tab[8] == 3.25)
+print("   delay grid as a fraction of the 23.05 ms cliff:", del_tab)
+rep.check("delay grid as a fraction of its cliff: 2 dt = 0.87, 3 dt = 1.30, 8 dt = 3.47",
+          del_tab[2] == 0.87 and del_tab[3] == 1.30 and del_tab[8] == 3.47)
 
 # ---------------------------------------------------------------- 3. Assumption 2 over the single-mismatch grids (linear, impl b)
 GRID = dict(
@@ -109,23 +109,23 @@ for k, s in stab.items():
     print(f"   {k:11s} stable: {[v for v, ok in s.items() if ok]}   unstable: {[v for v, ok in s.items() if not ok]}")
 rep.check("mass -20 ... +30 %: all stable", all(stab["mass_ratio"].values()))
 rep.check("drag x1 ... x16: all stable", all(stab["drag_scale"].values()))
-rep.check("lag: stable for 0.3 ... 2.0 tau_m; unstable at 0.15, 3 and 4 tau_m (cliffs 0.186 and 2.86)",
+rep.check("lag: stable for 0.3 ... 2.0 tau_m; unstable at 0.15, 3 and 4 tau_m (cliffs 0.213 and 2.80)",
           [v for v, ok in stab["tau_ratio"].items() if not ok] == [0.15, 3.0, 4.0])
-rep.check("delay: stable up to 2 dt; unstable from 3 dt (cliff 2.46 dt)",
+rep.check("delay: stable up to 2 dt; unstable from 3 dt (cliff 2.30 dt)",
           [v for v, ok in stab["D"].items() if not ok] == [k * DT for k in (3, 4, 6, 8)])
 
 # gains from the position reference as a cliff is approached (input to entry 10)
-g = {k: gains(D=k) for k in (0.0, 0.010, 0.020, 0.024)}
-g_lag = {s: gains(tau_ratio=s) for s in (1.5, 2.0, 2.8)}
+g = {k: gains(D=k) for k in (0.0, 0.010, 0.020, 0.022)}
+g_lag = {s: gains(tau_ratio=s) for s in (1.5, 2.0, 2.7)}
 print("   peak gains r->(p, tilt):", {f"D={k*1e3:.0f}ms": tuple(round(x, 2) for x in v) for k, v in g.items()},
       {f"tau x{s}": tuple(round(x, 2) for x in v) for s, v in g_lag.items()})
-rep.check("reference-to-position peak gain stays 1.00 up to 24 ms of delay (no position peaking)",
+rep.check("reference-to-position peak gain stays 1.00 up to 22 ms of delay (no position peaking)",
           all(abs(v[0] - 1.0) < 1e-3 for v in g.values()))
-rep.check("reference-to-tilt peak gain [rad/m] grows toward the delay cliff: 1.75 (0) -> 1.74 (10 ms) -> 4.0 (20 ms) -> 31.7 (24 ms)",
-          abs(g[0.0][1] - 1.745) < 0.01 and abs(g[0.010][1] - 1.737) < 0.01 and abs(g[0.020][1] - 4.02) < 0.05
-          and abs(g[0.024][1] - 31.7) < 0.5)
-rep.check("... and toward the lag cliff: 1.86 (x1.5) -> 3.16 (x2) -> 45.6 (x2.8)",
-          abs(g_lag[1.5][1] - 1.858) < 0.01 and abs(g_lag[2.0][1] - 3.163) < 0.02 and abs(g_lag[2.8][1] - 45.6) < 0.5)
+rep.check("reference-to-tilt peak gain [rad/m] grows toward the delay cliff: 1.78 (0) -> 1.77 (10 ms) -> 5.8 (20 ms) -> 17.8 (22 ms)",
+          abs(g[0.0][1] - 1.776) < 0.01 and abs(g[0.010][1] - 1.769) < 0.01 and abs(g[0.020][1] - 5.77) < 0.05
+          and abs(g[0.022][1] - 17.8) < 0.3)
+rep.check("... and toward the lag cliff: 1.93 (x1.5) -> 3.40 (x2) -> 32.9 (x2.7)",
+          abs(g_lag[1.5][1] - 1.935) < 0.01 and abs(g_lag[2.0][1] - 3.401) < 0.02 and abs(g_lag[2.7][1] - 32.9) < 0.5)
 
 # ---------------------------------------------------------------- 4. combinations
 combos = list(itertools.product([1.0, 1.2], [1, 4], [0.5, 1.0, 1.5], [0, 1, 2]))
@@ -136,38 +136,48 @@ rep.check("36 combinations: mass {1, 1.2} x drag {1, 4} x lag {0.5, 1, 1.5} x de
 rep.check("combinations: unstable exactly where a FASTER-than-modelled motor (x0.5) meets 2 dt of delay (4 of 36)",
           len(unst) == 4 and all(c[2] == 0.5 and c[3] == 2 for c in unst))
 cl = {s: cliff("D", 0.0, 0.03 if s != 0.5 else 0.04, tau_true=s * tau) for s in (0.5, 1.5, 2.0)}
-rep.check("combined delay cliffs: 15.8 ms with a x0.5 lag, 22.7 ms with x1.5, 16.2 ms with x2 (24.6 ms with none)",
-          abs(cl[0.5] - 0.01577) < 2e-4 and abs(cl[1.5] - 0.02274) < 2e-4 and abs(cl[2.0] - 0.01620) < 2e-4,
+rep.check("combined delay cliffs: 13.5 ms with a x0.5 lag, 22.2 ms with x1.5, 15.9 ms with x2 (23.05 ms with none)",
+          abs(cl[0.5] - 0.01352) < 1e-4 and abs(cl[1.5] - 0.02217) < 1e-4 and abs(cl[2.0] - 0.01587) < 1e-4,
           ", ".join(f"x{s}: {v*1e3:.2f} ms" for s, v in cl.items()))
-rep.check("a +-50 % lag error narrows the delay margin by up to 36 % (x0.5: 15.8 / 24.6)", abs(1 - cl[0.5] / 0.02462 - 0.36) < 0.01)
+rep.check("a +-50 % lag error narrows the delay margin by up to 41 % (x0.5: 13.5 / 23.05)", abs(1 - cl[0.5] / 0.02305 - 0.413) < 0.01)
 
 # ---------------------------------------------------------------- 4b. mechanism: why a faster motor shortens the delay cliff more
 from mpc06 import channel_margins, loop_at_plant_input
+from inertia_old_new import locus_margin
 mech = {}
 for s in (0.5, 1.0, 1.5):
     m_ = channel_margins(20000, tau_true=s * tau)["roll"]
     mech[s] = dict(wc=m_["wc"], pm=m_["pm"], gm=m_["gm"], dm=np.radians(m_["pm"]) / m_["wc"],
                    L100=abs(loop_at_plant_input(100.0, tau_true=s * tau)[1, 1]))
 print("   roll loop per lag ratio:", {s: {k: round(v, 3) for k, v in d.items()} for s, d in mech.items()})
-rep.check("x0.5 (faster motor): crossover rises 25.2 -> 43.0 rad/s, GM falls 2.66 -> 1.64, PM about unchanged (35.6 -> 38.9 deg)",
+rep.check("x0.5 (faster motor): crossover rises 25.3 -> 43.1 rad/s, GM falls 2.65 -> 1.64, PM about unchanged (35.5 -> 38.7 deg)",
           abs(mech[0.5]["wc"] - 43.0) < 0.3 and abs(mech[1.0]["wc"] - 25.2) < 0.2 and abs(mech[0.5]["gm"] - 1.64) < 0.02
-          and abs(mech[0.5]["pm"] - 38.9) < 0.3 and abs(mech[1.0]["pm"] - 35.6) < 0.3)
+          and abs(mech[0.5]["pm"] - 38.7) < 0.1 and abs(mech[1.0]["pm"] - 35.6) < 0.3)
 rep.check("x1.5 (slower motor): crossover falls to 19.1 rad/s, GM rises to 3.64, PM falls to 24.9 deg",
           abs(mech[1.5]["wc"] - 19.1) < 0.2 and abs(mech[1.5]["gm"] - 3.64) < 0.03 and abs(mech[1.5]["pm"] - 24.9) < 0.3)
-rep.check("delay margin PM/w_c reproduces the combined cliffs: 15.8 (x0.5), 24.6 (x1), 22.7 ms (x1.5)",
-          abs(mech[0.5]["dm"] - 0.0158) < 3e-4 and abs(mech[1.0]["dm"] - 0.0246) < 3e-4 and abs(mech[1.5]["dm"] - 0.0227) < 3e-4)
+loc = {s: locus_margin(P.I_full, tau_true=s * tau) for s in mech}
+print("   largest eigenvalue of the coupled loop, (w_c, PM):", {s: tuple(round(float(x), 2) for x in v) for s, v in loc.items()})
+rep.check("PM/w_c of the coupled loop reproduces the combined cliffs: 13.5 (x0.5), 23.05 (x1), 22.2 ms (x1.5); the roll loop alone gives 15.6, 24.5, 22.7",
+          all(abs(np.radians(loc[s][1]) / loc[s][0] - v) < 1e-4 for s, v in ((0.5, cl[0.5]), (1.0, cliff_b), (1.5, cl[1.5])))
+          and abs(mech[0.5]["dm"] - 0.0156) < 1e-4 and abs(mech[1.0]["dm"] - 0.0245) < 1e-4 and abs(mech[1.5]["dm"] - 0.0227) < 1e-4)
 ratio_obs = mech[0.5]["L100"] / mech[1.0]["L100"]
 ratio_lag = abs(1 + 1j * 100 * tau) / abs(1 + 1j * 100 * 0.5 * tau)
 rep.check("high-frequency loop gain at 100 rad/s rises 1.93x for x0.5, matching the plant-lag attenuation ratio |1+jwtau|/|1+jw tau/2| = 1.94",
           abs(ratio_obs - 1.93) < 0.02 and abs(ratio_obs - ratio_lag) < 0.02, f"{ratio_obs:.3f} vs {ratio_lag:.3f}")
 cm = {s: cliff("D", 0.0, 0.04, tau_true=s * tau, thrust="measured") for s in (0.5, 1.0, 1.5)}
-rep.check("counterfactual with MEASURED thrust: cliffs 7.5 (x0.5), 15.3 (x1), 15.9 ms (x1.5): same asymmetry, so the estimate is not the cause",
-          abs(cm[0.5] - 0.0075) < 2e-4 and abs(cm[1.0] - 0.01526) < 2e-4 and abs(cm[1.5] - 0.01589) < 2e-4
+rep.check("counterfactual with MEASURED thrust: cliffs 7.2 (x0.5), 14.2 (x1), 14.5 ms (x1.5): same asymmetry, so the estimate is not the cause",
+          abs(cm[0.5] - 0.00719) < 1e-4 and abs(cm[1.0] - 0.01419) < 1e-4 and abs(cm[1.5] - 0.01454) < 1e-4
           and cm[0.5] < cm[1.5])
-rep.check("the on-board thrust estimate WIDENS the nominal delay cliff (24.6 vs 15.3 ms with measured thrust)",
-          0.0246 - cm[1.0] > 0.009)
+rep.check("the on-board thrust estimate WIDENS the nominal delay cliff (23.05 vs 14.2 ms with measured thrust)",
+          cliff_b - cm[1.0] > 0.008)
 
 # ---------------------------------------------------------------- 5. nonlinear spot checks (impl b, constrained QP)
+exact = True
+for n in (0, 1, 2, 10, 20, 30):
+    pl = Plant(D=n * H); pl.reset()
+    seen = [pl.delayed(np.full(4, 1.0 + i))[0] for i in range(60)]          # command i enters at plant step i
+    exact &= seen == [f_hover] * n + [1.0 + i for i in range(60 - n)]
+rep.check("the injected delay is exactly D: a command that enters at a plant step acts exactly D/h steps later (0, 1, 2, 10, 20, 30 ms)", exact)
 r = np.array([0.5, 0.0, 1.2, 0.0])
 
 
@@ -195,8 +205,8 @@ X, fl = nl(D=0.020)
 rep.check("nonlinear, delay 20 ms (inside the set, near the cliff): converges, with tilt overshoot past the soft limit",
           tail(X) < 1e-3)
 X, fl = nl(D=0.030)
-rep.check("nonlinear, delay 30 ms (beyond the 24.6 ms cliff): diverges", tail(X) > 1.0)
+rep.check("nonlinear, delay 30 ms (beyond the 23.05 ms cliff): diverges", tail(X) > 1.0)
 X, fl = nl(tau_ratio=3.0)
-rep.check("nonlinear, lag x3 (beyond the 2.86 cliff): does not settle within 3 s", tail(X) > 0.01)
+rep.check("nonlinear, lag x3 (beyond the 2.80 cliff): does not settle within 3 s", tail(X) > 0.01)
 
 raise SystemExit(rep.finish())

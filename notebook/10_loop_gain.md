@@ -2,6 +2,8 @@
 
 *Derivation notebook, entry 10. Computes the closed-loop gain from a reference correction to the signal the learned map reads, over the admissible mismatch set, with a certified H∞ norm. Certifies a Lipschitz bound for the learned map. Then checks, on a realistic estimator, whether the resulting small-gain bound on trust is vacuous. It is, in its generic form; a structured form that is not vacuous is derived and committed. Implemented in [checks/loop10.py](checks/loop10.py); every number is computed in [checks/check_10_loop_gain.py](checks/check_10_loop_gain.py). The loop is the trajectory MPC of entry 08 in implementation (b), linearised at hover.*
 
+> **Corrected 2026-12-28 (full inertia).** The numbers in this entry were computed for a plant with the MPC's *diagonal* inertia. The simulated plant has the *full* matrix (entry 03). The old numbers are kept where they stand; section 7 gives the corrected ones and supersedes them.
+
 ---
 
 ## Why this entry exists
@@ -222,7 +224,7 @@ in ISS gain form (audit F-3). The first bounds the *filtered* deviation $E\mathb
 | Symbol | Meaning | Units |
 |---|---|---|
 | $\gamma_E$ | Largest certified gain over Θ from the correction to the filter's outputs, $\sup_\theta\lVert E\,G_\theta\rVert_\infty$ | none |
-| $\bar\gamma$ | Largest certified gain over Θ from the correction to the full read signal, $\sup_\theta\lVert G_\theta\rVert_\infty$ (13.41 on the grid) | none |
+| $\bar\gamma$ | Largest certified gain over Θ from the correction to the full read signal, $\sup_\theta\lVert G_\theta\rVert_\infty$ (13.41 on the grid; corrected to 16.58, section 7) | none |
 | $E\mathbf e$ | Deviation at the filter's outputs | none |
 | $\mathbf e$ | Deviation of the full read signal | none |
 | $\bar\alpha\,L_N$ | Largest gain of the learned path, from the filter's outputs to the correction | none |
@@ -235,12 +237,44 @@ in ISS gain form (audit F-3). The first bounds the *filtered* deviation $E\mathb
 
 ---
 
+## 7. Correction (2026-12-28): the plant has the full inertia matrix
+
+The loop $G_\theta$ contains the plant, so every gain that involves roll, pitch or yaw was computed on the wrong plant. The corrected certified gains:
+
+| Mismatch | Diagonal (superseded) | Full matrix (valid) |
+|---|---|---|
+| none | 1.000 | **1.069** |
+| none, to tilt alone | 0.504 (1.76 rad/m) | **0.513 (1.80 rad/m)** |
+| mass ×0.8 / 0.9 / 1.1 / 1.2 / 1.3 | 1.097 / 1.043 / 1.032 / 1.062 / 1.092 | **1.097 / 1.069 / 1.069 / 1.069 / 1.092** |
+| drag ×1 / 2 / 4 / 8 / 16 | 1.001 / 1.002 / 1.005 / 1.009 / 1.015 | **1.070 / 1.070 / 1.070 / 1.071 / 1.073** |
+| lag ×0.3 / 0.5 / 0.7 / 1.3 / 1.5 / 2.0 | 4.905 / 2.016 / 1.377 / 1.272 / 1.517 / 2.622 | **6.536 / 2.250 / 1.486 / 1.303 / 1.563 / 2.785** |
+| delay 5 / 10 / 15 / 20 ms | 1.298 / 1.810 / 2.874 / 6.284 | **1.393 / 2.002 / 3.394 / 9.435** |
+| **worst of the 32 stable combinations**, $\bar\gamma$ | 13.41 | **16.58** (same combination) |
+
+**The nominal gain is no longer 1 in every direction.** With the diagonal inertia the predictor was exact, and all four singular values were 1 at every frequency. With the full matrix they lie between 0.932 and 1.069, and there is now a real peak, at 42 rad/s. A slow correction (low frequency) still has a gain of exactly 1.
+
+**Validity and looseness of the small-gain bound.**
+
+| Set point | $1/\gamma$: old, **new** | Worst rank-one $K$: old, **new** | Tilt feedback: old, **new** | 30 random $K$, min: old, **new** |
+|---|---|---|---|---|
+| nominal | 1.000, **0.935** | 1.000, **1.000** | 1.986, **1.952** | 1.587, **1.587** |
+| delay 20 ms | 0.159, **0.106** | 0.465, **0.306** | 0.859, **0.604** | 0.691, **0.536** |
+| worst combination | 0.075, **0.060** | 0.143, **0.132** | 0.318, **0.259** | 0.202, **0.205** |
+
+Every exact boundary still lies above $1/\gamma$, so the bound is valid. Its looseness in the worst direction is 1.07 (nominal), 2.9 (20 ms) and 2.2 (worst combination).
+
+**What does not change.** The structured and generic bounds of section 5, because the estimator there acts on the vertical channel only, and inertia does not enter vertical motion. The Lipschitz constants, the window factor and the architecture decision do not change either.
+
+**Gain form (section 6).** Both bounds hold with $\bar\gamma = 16.58$ in place of 13.41. In the sharpness example the filtered gain still reaches its bound (0.400). The full gain is 2.000 against a bound of 2.139, so that bound is now 7 percent above it instead of equal to it.
+
+---
+
 ## What this entry commits us to, and what is open
 
 **Committed.**
 - **Loop and norm.** $G_\theta$ maps the scaled correction to the scaled read signal (12 rigid states including tilt, plus the command in flight). Its norm is the certified H∞ norm by Hamiltonian bisection [59], cross-checked by a sweep. A window of $L+1$ samples costs exactly $\sqrt{L+1}$.
-- **Gain over Θ.** Nominal 1.000; mass and drag at most 1.10; lag and delay up to 4.90 and 6.28 singly. The supremum over the 32-point combination grid is $\bar\gamma = 13.41$ (drag ×4, lag ×1.5, delay 20 ms).
-- **Small-gain validity.** For linear corrections it is always valid, and only 1.00–2.9× conservative in the worst direction (tight at the nominal set point).
+- **Gain over Θ.** Nominal 1.000; mass and drag at most 1.10; lag and delay up to 4.90 and 6.28 singly. The supremum over the 32-point combination grid is $\bar\gamma = 13.41$ (drag ×4, lag ×1.5, delay 20 ms). **Corrected 2026-12-28 (section 7): 1.069 without mismatch, at most 1.10 under mass and drag, 6.54 and 9.43 singly, and $\bar\gamma = 16.58$ at the same combination.**
+- **Small-gain validity.** For linear corrections it is always valid, and only 1.00–2.9× conservative in the worst direction (tight at the nominal set point; **corrected: 1.07–2.9×**, section 7).
 - **Network constant.** Product of spectral norms with spectral normalisation; the ensemble mean and the saturation do not increase it.
 - **The generic bound is nearly vacuous** for a realistic estimator ($\alpha \le 0.25$ against a true boundary of 4.8 or more). The **structured bound** $\alpha L_N \sup_\theta\|E G_\theta\|_\infty < 1$ is valid and allows full trust everywhere tested. The learned map is therefore a fixed LTI feature filter followed by a low-dimensional, spectrally normalised network.
 - **The window includes past states**, not only past inputs.

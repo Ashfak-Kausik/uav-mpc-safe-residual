@@ -2,6 +2,8 @@
 
 *Derivation notebook, entry 06. Builds the controller that the whole project supervises and never modifies: a linear MPC for tracking on the lagged hover model of entries 04–05. Every number is computed in [checks/check_06_nominal_mpc.py](checks/check_06_nominal_mpc.py), using the design module [checks/mpc06.py](checks/mpc06.py) and the parameters in [checks/params.py](checks/params.py). Decisions are logged in [decisions.md](decisions.md).*
 
+> **Corrected 2026-12-28 (full inertia).** The numbers in this entry were computed for a plant with the MPC's *diagonal* inertia. The simulated plant has the *full* matrix (entry 03). The old numbers are kept where they stand; section 12 gives the corrected ones and supersedes them.
+
 ---
 
 ## What this entry is for
@@ -363,6 +365,48 @@ $$\underbrace{D_{\text{inj}} + D_{\text{est}}}_{\text{budget}} \;=\; \underbrace
 
 ---
 
+## 12. Correction (2026-12-28): the plant has the full inertia matrix
+
+**What was wrong.** Sections 7 to 11 closed the loop around a plant with the MPC's own diagonal inertia. The plant we simulate has the full matrix (entries 03 and 07). The off-diagonal terms are up to 11 percent of the diagonal, and Phase 3 showed that they matter: the loop was unstable at 24 ms of injected delay, where this entry promised stability up to 24.6 ms.
+
+**The rule from now on.** Every analysis of the *plant* uses the full matrix $\mathbf I$. The MPC's *own model* stays diagonal: it is a design choice, and the controller does not change. So the predictor is no longer exact even without an injected mismatch.
+
+**Why the loop is less tolerant.** The body's angular acceleration is $\dot{\boldsymbol\omega} = \mathbf I^{-1}\boldsymbol\tau$. The smallest principal moment of the full matrix is $15.74\times10^{-6}$ kg·m², 5 percent below $I_{xx}$. About that axis, which mixes roll and pitch, the same torque turns the body 5 percent faster than the controller expects. The loop gain is 5 percent higher there, so the crossover moves up and each millisecond of delay costs more phase.
+
+| Quantity | Diagonal (superseded) | Full matrix (valid) |
+|---|---|---|
+| (a) delay cliff | 25.37 ms | **24.05 ms** |
+| (a) upper lag cliff | 3.28 $\tau_m$ | **3.20 $\tau_m$** |
+| (b) spectral radius, no mismatch | 0.9587 | **0.9592** |
+| (b) roll: crossover, PM, GM | 25.2 rad/s, 35.6°, 2.66 | **25.3 rad/s, 35.5°, 2.65** |
+| (b) pitch: crossover, PM, GM | 25.2 rad/s, 35.5°, 2.66 | **25.4 rad/s, 35.5°, 2.64** |
+| (b) yaw: crossover, PM, GM | 8.8 rad/s, 51.3°, 7.39 | **8.9 rad/s, 51.3°, 7.33** |
+| (b) coupled loop: crossover, PM, $\text{PM}/\omega_c$ | 25.2 rad/s, 35.5°, 24.62 ms | **26.5 rad/s, 35.0°, 23.05 ms** |
+| (b) delay cliff | 24.62 ms = 2.46 $\Delta t$ | **23.05 ms = 2.30 $\Delta t$ = 0.54 $t_{\text{att}}$** |
+| (b) lag cliffs | 0.186 and 2.86 $\tau_m$ | **0.213 and 2.80 $\tau_m$** |
+| (b) total tolerable delay $D_{\text{tot}}$ | 39.6 ms | **38.05 ms** |
+| (b) budget for $D_{\text{inj}} + D_{\text{est}}$ | 24.6 ms | **23.05 ms** |
+| (a) the same budget, with a 9 ms solve | 16.4 ms | **15.05 ms** |
+
+The collective loop, the mass offset (−53 mm per 10 percent) and the set-point lag do not change: inertia does not act on vertical motion or at rest.
+
+**One-axis margins are now optimistic.** Roll and pitch taken one at a time still give $\text{PM}/\omega_c$ = 24.4 to 24.5 ms. The cliff is at 23.05 ms. The reason is the coupling: a combined roll-and-pitch motion has a higher gain than either axis alone. The right test is the largest eigenvalue of the 4 × 4 loop matrix, the "coupled loop" of the table. Its margin reproduces the cliff to 0.05 ms.
+
+**Which number to quote.** The trajectory MPC that flies (entry 08) has its cliff at **23.02 ms**. That is the delay limit of the continuous-time plant, and it is the one to quote.
+
+**The simulator's own shift, kept separate.** MuJoCo does not cross at 23.0 ms. Each plant step $h$ applies the thrust reached at the *end* of the step over the whole step, so the thrust acts about $h/2$ too early, and the simulated loop tolerates about that much more delay. The simulator steps cross at **23.53 ms with $h = 1$ ms** and 23.27 ms with $h = 0.5$ ms. This is a property of the simulator, not of the vehicle, and is never added to the limit.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf I$ | Full inertia matrix of the plant | kg·m² |
+| $\dot{\boldsymbol\omega}$, $\boldsymbol\tau$ | Angular acceleration and torque, body axes | rad/s², N·m |
+| coupled loop | Largest eigenvalue of the 4 × 4 loop matrix at each frequency | none |
+| $h$ | Plant step of the simulator; not the thrust headroom | s |
+
+*Old and new values are computed side by side in [checks/inertia_old_new.py](checks/inertia_old_new.py); the simulator steps in `src/loop_analysis.py`.*
+
+---
+
 ## What this entry commits us to, and what is open
 
 **Committed.**
@@ -374,7 +418,7 @@ $$\underbrace{D_{\text{inj}} + D_{\text{est}}}_{\text{budget}} \;=\; \underbrace
 - **Unconstrained law:** $\mathbf u = \mathbf K_x\mathbf x + \mathbf K_r\mathbf r$, equal to the QP where no constraint is active.
 - **Nominal loop:** roll and pitch crossover 28.5 rad/s ($1.2/t_{\text{att}}$) with 41.5° phase margin, gain margin 5.8 and delay margin 25.4 ms. The collective and yaw loops are slower and have larger margins.
 - **Assumption 2, nominal case:** verified, for both implementations.
-- **Implementation (amendment, section 11):** (b), a fixed one-step computation delay modelled by prediction. Roll/pitch crossover 25.2 rad/s, PM 35.6°, GM 2.66. Injected-delay cliff 24.6 ms. Stable for a true motor time constant between 0.186 and 2.86 times the modelled one. Budget for injected delay plus estimation latency: 24.6 ms − $D_{\text{est}}$. On a missed deadline the controller applies the previous plan's second move.
+- **Implementation (amendment, section 11):** (b), a fixed one-step computation delay modelled by prediction. Roll/pitch crossover 25.2 rad/s, PM 35.6°, GM 2.66. Injected-delay cliff 24.6 ms (**corrected: 23.0 ms**, section 12). Stable for a true motor time constant between 0.186 and 2.86 times the modelled one (**corrected: 0.213 and 2.80**). Budget for injected delay plus estimation latency: 24.6 ms − $D_{\text{est}}$ (**corrected: 23.0 ms − $D_{\text{est}}$**). On a missed deadline the controller applies the previous plan's second move.
 - **Re-registered predictions:** as in section 9 (implementation a), amended for implementation (b) in decisions.md.
 
 **Deferred, noted, not forgotten.**

@@ -2,6 +2,8 @@
 
 *Derivation notebook, entry 09. Defines the realizability ratio $r_H$ of the hard layer, proves Target Result 1 for the MPC actually used, states the region where the ratio is valid, and measures it against two exact references: the MPC's own piecewise-affine law, and a linear program for physical deliverability. Implemented in [checks/realiz09.py](checks/realiz09.py); every number is computed in [checks/check_09_realizability.py](checks/check_09_realizability.py). The MPC is the trajectory-tracking MPC of entry 08 with the constraints of entry 06, in implementation (b).*
 
+> **Corrected 2026-12-28 (full inertia).** The numbers in this entry were computed for a plant with the MPC's *diagonal* inertia. The simulated plant has the *full* matrix (entry 03). The old numbers are kept where they stand; section 6 gives the corrected ones and supersedes them.
+
 ---
 
 ## Why this entry exists
@@ -187,13 +189,89 @@ What this shows:
 
 ---
 
+## 6. Correction (2026-12-28): the plant has the full inertia matrix
+
+The sensitivity matrix, the 420 rows, the ratio test and the proof of Target Result 1 involve the MPC only, so **none of them changes**. What changes is the path the plant takes in the runs of section 4, and so the states at which the ratios are evaluated.
+
+| Quantity | Diagonal (superseded) | Full matrix (valid) |
+|---|---|---|
+| Evaluations without an active constraint, where $r_H = r_{\text{PWA}}$ to $10^{-12}$ | 452 of 452 | **460 of 460** |
+| Constraints active: 3.0 / 2.2 / 2.0 s figure-8 | 0 / 69 / 79 % | **0 / 68 / 78 %** |
+| $r_H < 1$ in the three runs | 50 / 58 / 60 % | **50 / 58 / 60 %** |
+| $r_H$ over-states $r_{\text{PWA}}$ | 122 of 596 | **123 of 596** (61 and 62) |
+| $r_{\text{LP}} - r_H$, largest | 0.021 / 0.030 / 0.032 | **0.021 / 0.040 / 0.048** |
+| $r_{\text{LP}} - r_H$, mean | 0.0001 / 0.0012 / 0.0020 | **0.0002 / 0.0032 / 0.0052** |
+| Evaluations with a released (weakly active) row | 27 to 29 of 442 | **2 of 434** |
+
+The conclusions of section 4 and the hard-layer rule stand. Weakly active rows are now rare. A likely reason, not tested, is that the full inertia breaks the exact symmetry between rotors.
+
+---
+
+## 7. Lift compensation (2026-12-28): what it does to the constraints and to $r_H$
+
+Entry 08, section 7, adds a known part $\mathbf U_c$ to the command, computed from the plan. The QP then solves for $\mathbf V = \mathbf U - \mathbf U_c$. In the form of section 1, every row reads $\mathbf G\mathbf V \le \mathbf h_c$ with the *same* $\mathbf G$, and the bounds are:
+
+- **box, upper:** $u_{\max} - \mathbf U_c$: the ceiling is closer by the compensation;
+- **box, lower:** $-u_{\min} + \mathbf U_c$: the floor is further away by the same amount;
+- **rate:** each bound moves by the *change* of $\mathbf U_c$ from one step to the next;
+- **tilt and altitude:** the same rows and the same bounds.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf U_c$ | Lift-compensation commands over the horizon, stacked | N |
+| $\mathbf V$ | Part of the commands that the linear model sees | N |
+| $\mathbf h_c$ | Bounds after the shift | mixed |
+| $u_{\min}$, $u_{\max}$ | Box of entry 06, as deviations from hover | N |
+
+**Target Result 1 is unchanged.** Its proof uses three facts: the Hessian is positive definite, the unconstrained law is affine in the window, and the bounds do not depend on β. All three still hold, since $\mathbf U_c$ depends on the plan and not on the correction. The requested change $\delta\mathbf U$ is also the same constant matrix times $\Delta\mathbf R$. (Checked in 447 cases: up to $r_H$ the constrained QP follows the affine law to $10^{-9}$.)
+
+**$r_H$ keeps its formula, with $\mathbf h_c$ in place of $\mathbf h$.** For the box and rate rows this is exactly the room left to the *real* command $\mathbf V + \mathbf U_c$, which is what the rotors see. So:
+- a correction that asks for more thrust and is limited by the ceiling gets a *smaller* $r_H$;
+- one limited by the floor gets a *larger* one;
+- one limited by a rate row can go either way.
+
+**How large.** On the figure-8 the compensation takes at most 0.0045 N of the 0.0489 N of ceiling headroom (9 percent). For a sudden vertical shift of 0.16 m, up or down, $r_H$ changes by at most 0.003, and its mean stays at 0.718. The limiting row there is always a rate row, and the compensation changes slowly. For the 0.05 m lateral lead, $r_H$ stays 1. On faster trajectories the ceiling rows will matter more.
+
+---
+
+## 8. The exact feedforward (2026-12-29): now the tilt rows move too
+
+Entry 08, section 8, takes a known planned part out of the *state* as well as out of the command. The rows are still $\mathbf G\mathbf V \le \mathbf h_c$ with the same $\mathbf G$. The bounds are:
+
+- **box and rate:** as in section 7, but $\mathbf U_c$ now differs from rotor to rotor and can be slightly negative;
+- **tilt:** $\theta_{\max} - \theta_{c,k}$ above and $\theta_{\max} + \theta_{c,k}$ below, for roll and pitch at each step $k$ (each still minus the free response);
+- **altitude:** unchanged.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\theta_{c,k}$ | Exact planned roll or pitch minus the small-angle one, at horizon step $k$ | rad |
+| $\theta_{\max}$ | Tilt limit | rad |
+| $\mathbf U_c$, $\mathbf V$, $\mathbf h_c$ | As in section 7 | N, N, mixed |
+
+The exact tilt is smaller than the small-angle one, so $\theta_{c,k}$ points against the planned tilt. The side towards which the plan leans gains room, and the other side loses the same amount.
+
+**Target Result 1 is unchanged.** Its three facts still hold: same positive definite Hessian; affine law in the window; bounds that do not depend on β, because $\mathbf x_c$ and $\mathbf U_c$ come from the plan and never from the correction. (Rechecked in 894 cases on two figure-8s: up to $r_H$ the constrained QP follows the affine law to $10^{-9}$ with zero slacks. The room in every row is that of the real command and the real tilt.)
+
+**Effect on $r_H$, against setting `off`:**
+
+| Request | Limiting rows | Mean $r_H$: off / lift / exact | Change with the exact feedforward |
+|---|---|---|---|
+| Figure-8, 3.0 s: 0.16 m up | rate | 0.718 / 0.718 / 0.718 | −0.003 to +0.003 |
+| Figure-8, 3.0 s: 0.05 m ahead or behind | none | 1 / 1 / 1 | 0 |
+| Figure-8, 2.8 s: 0.15 m ahead | rate | 0.748 / 0.746 / 0.746 | −0.004 to +0.001 |
+| Figure-8, 2.8 s: 0.15 m behind | rate, tilt in 23 of 149 | 0.724 / 0.722 / **0.731** | −0.005 to **+0.078** |
+
+Where the rate limits, the change is negligible, because the known command changes slowly (at most 0.0004 N per period, of 0.0268 N allowed). Where the tilt limits, $r_H$ *rises*: the small-angle tilt had overstated the real tilt, by up to 0.84° there, so the old bound was too strict.
+
+---
+
 ## What this entry commits us to, and what is open
 
 **Committed.**
 - **Definition.** $r_H$ is the ratio test over all 420 QP rows (box, rate, soft tilt, soft altitude) with the slacks at zero, along $\delta\mathbf U = (\partial\mathbf U^{\text{aff}}/\partial\Delta\mathbf R)\,\Delta\mathbf R$. That sensitivity is a constant matrix, because the MPC is linear and time-invariant.
 - **Target Result 1, proved for the MPC we run.** If no row is active at the current solve and β ≤ $r_H$, the constrained QP's solution is the affine law with zero slacks: the correction is transmitted in full and the command is affine in β. The bound is sharp (checked at 1.05 $r_H$). The proposal's "to first order" caveat does not apply: the MPC is linear, and only the plant's response is not.
 - **Validity region.** $r_H$ is the exit distance from the critical region with no active constraint. With constraints active, the exact transmission ratio is $r_{\text{PWA}}$ of the current active set, and $r_H$ can over-state it (122 of 596 evaluations in aggressive runs). Weakly active rows are resolved by the directional rule.
-- **Error against the physical LP.** $r_H$ never exceeds $r_{\text{LP}}$ and is within 0.032 of it (mean at most 0.002).
+- **Error against the physical LP.** $r_H$ never exceeds $r_{\text{LP}}$ and is within 0.032 of it (mean at most 0.002). **Corrected 2026-12-28: within 0.048, mean at most 0.006** (section 6).
 - **Hard-layer rule.** Use $r_H$ when no constraint is active, otherwise $r_{\text{PWA}}$.
 
 **Deferred, noted, not forgotten.**

@@ -62,15 +62,17 @@ class Plant:
             w = w + k * (wc - w)
             self.f = f_hover * w**2
 
+    def delayed(self, fcmd):
+        """Injected delay: the command that entered exactly nd plant steps ago. Corrected 2026-12-28: the newest command
+        used to go in before the oldest came out of a list of nd entries, which made every delay one step short."""
+        self.buf = self.buf + [fcmd]
+        applied, self.buf = self.buf[0], self.buf[1:]
+        return applied
+
     def step_period(self, fcmd):
         """Advance one control period with the command fcmd entering the injected-delay buffer."""
         for _ in range(SUB):
-            if self.nd:
-                self.buf = self.buf[1:] + [fcmd]
-                applied = self.buf[0]
-            else:
-                applied = fcmd
-            self.lag_step(applied)
+            self.lag_step(self.delayed(fcmd))
             f = self.f
             g_ = lambda s: self.rigid_f(s, f)
             x = self.x

@@ -18,7 +18,8 @@ once per step and then stays fixed in the world while the body turns through the
 error (1.8 mm after 0.5 s in the rollout of entry 05). The actuators turn with the body at every stage.
 tests/test_sim_mujoco.py measures both.
 
-Not modelled here, as in src/plant.py: injected delay and drag (entry 07), and clipping, which the controller side does.
+Not modelled here: drag (entry 07); injected delay, which src/closed_loop.py applies in front of this interface; and
+clipping, which the controller side does. A mass error is set through the mass argument.
 """
 import pathlib
 
@@ -44,8 +45,12 @@ def load_spec():
     return mujoco.MjSpec.from_file(str(MODEL_XML))
 
 
-def build_model(spec, h=P.h):
-    """Apply our overrides to the Menagerie specification and compile it."""
+def build_model(spec, h=P.h, mass=P.m, inertia=P.I_full):
+    """Apply our overrides to the Menagerie specification and compile it.
+
+    mass and inertia default to the committed plant. Another mass is entry 07's mass error, a point mass at the centre
+    of mass, which leaves the inertia unchanged (entry 07, section 5).
+    """
     spec.option.timestep = h
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_RK4
     spec.option.gravity = [0, 0, -P.g]
@@ -54,8 +59,8 @@ def build_model(spec, h=P.h):
     # By default MuJoCo silently resets a diverged simulation to its initial state. Let it diverge visibly.
     spec.option.disableflags |= mujoco.mjtDisableBit.mjDSBL_AUTORESET
 
-    body, I = spec.body(BODY), P.I_full
-    body.mass = P.m
+    body, I = spec.body(BODY), inertia
+    body.mass = mass
     body.inertia = [0, 0, 0]                 # cleared, because MuJoCo accepts either a diagonal or a full matrix
     body.fullinertia = [I[0, 0], I[1, 1], I[2, 2], I[0, 1], I[0, 2], I[1, 2]]
 
@@ -76,9 +81,9 @@ def build_model(spec, h=P.h):
 class MujocoSim:
     """The Crazyflie in MuJoCo, driven by the four commanded rotor thrusts."""
 
-    def __init__(self, x0=None, h=P.h):
+    def __init__(self, x0=None, h=P.h, mass=P.m, inertia=P.I_full):
         self.h = h
-        self.model = build_model(load_spec(), h)
+        self.model = build_model(load_spec(), h, mass, inertia)
         self.data = mujoco.MjData(self.model)
         self.reset(hover_state() if x0 is None else x0)
 

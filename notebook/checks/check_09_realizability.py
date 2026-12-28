@@ -6,7 +6,7 @@ import params as P
 from quad_sym import Report
 from linmodel import NX, NU, NY
 from mpc06 import DT, N, Ad, Bd, U_MAX, U_MIN, DU_MAX
-from ref08 import Fx, Fflat, traj_fig8, plant_disc, NWS
+from ref08 import Fx, Fflat, traj_fig8, plant_disc, NWS, lift_command
 from realiz09 import (TrajQP, affine_U, full_window, ratio_test, pwa_ratio, lp_ratio, h_vec, G, ROW_KIND, DU_DR,
                       POS_COLS, Xi, Su, YROWS, nU, lin_step, G_tilt, G_alt, LAM_TOL)
 
@@ -126,10 +126,10 @@ for key, S in res.items():
 allS = np.vstack(list(res.values()))
 na = allS[:, 3] == 0
 rep.check("all LPs solved; no soft constraint used its slack in these runs", np.all(allS[:, 5] == 0) and np.all(allS[:, 4] < 1e-9))
-rep.check("no active constraint (premise of Result 1): r_H = r_PWA to 1e-12 in all 452 such evaluations",
-          na.sum() == 452 and np.abs(allS[na, 0] - allS[na, 1]).max() < 1e-12, f"{na.sum()} evaluations")
-rep.check("r_H never exceeds the physical (LP) ratio, and is within 0.032 of it everywhere (mean gap <= 0.002)",
-          np.all(allS[:, 2] >= allS[:, 0] - 1e-7) and np.max(allS[:, 2] - allS[:, 0]) < 0.033 and np.mean(allS[:, 2] - allS[:, 0]) < 0.0021)
+rep.check("no active constraint (premise of Result 1): r_H = r_PWA to 1e-12 in all 460 such evaluations",
+          na.sum() == 460 and np.abs(allS[na, 0] - allS[na, 1]).max() < 1e-12, f"{na.sum()} evaluations")
+rep.check("r_H never exceeds the physical (LP) ratio, and is within 0.048 of it everywhere (mean gap <= 0.006)",
+          np.all(allS[:, 2] >= allS[:, 0] - 1e-7) and np.max(allS[:, 2] - allS[:, 0]) < 0.049 and np.mean(allS[:, 2] - allS[:, 0]) < 0.006)
 act = ~na
 lam_seen = np.concatenate(lam_seen)
 weak = lam_seen[np.abs(lam_seen) < LAM_TOL]
@@ -141,10 +141,10 @@ print(f"   QP re-solved at 0.98 r_PWA against the affine law: largest difference
       f"{len(dev_released)} evaluations with a released row, {max(dev_other):.1e} in the other {len(dev_other)}")
 rep.check("directional rule: with a released row, the QP still follows the affine law at 0.98 r_PWA (to 1e-9)",
           len(dev_released) > 0 and max(dev_released) < 1e-9)
-rep.check("with constraints already active (69-79 % of the aggressive runs), r_H OVER-states the exact transmission "
-          "ratio r_PWA in 122 of 596 evaluations: r_H certifies Result 1 only without active constraints",
-          np.sum(allS[act, 0] > allS[act, 1] + 1e-9) == 122 and len(res[(2.2, 1.3)]) + len(res[(2.0, 1.3)]) == 596
-          and abs(np.mean(res[(2.2, 1.3)][:, 3] > 0) - 0.69) < 0.01 and abs(np.mean(res[(2.0, 1.3)][:, 3] > 0) - 0.79) < 0.01)
+rep.check("with constraints already active (68-78 % of the aggressive runs), r_H OVER-states the exact transmission "
+          "ratio r_PWA in 123 of 596 evaluations: r_H certifies Result 1 only without active constraints",
+          np.sum(allS[act, 0] > allS[act, 1] + 1e-9) == 123 and len(res[(2.2, 1.3)]) + len(res[(2.0, 1.3)]) == 596
+          and abs(np.mean(res[(2.2, 1.3)][:, 3] > 0) - 0.68) < 0.01 and abs(np.mean(res[(2.0, 1.3)][:, 3] > 0) - 0.78) < 0.01)
 nev = len(allS)
 print(f"   time per evaluation (Python, PC): r_H {t_rh/nev*1e3:.3f} ms, r_PWA {t_pwa/nev*1e3:.3f} ms, LP {t_lp/nev*1e3:.2f} ms")
 rep.check("cost ordering on the PC: r_H is >= 5x cheaper than r_PWA and >= 50x cheaper than the LP",
@@ -156,5 +156,110 @@ macs_state = 2 * (G_tilt.shape[0] + G_alt.shape[0]) * nU     # dense predicted-t
 divs = G.shape[0]
 rep.check("ratio test cost: 640 MACs on box/rate rows (O(N m)), 9600 MACs on tilt/altitude rows (O(N^2 m)), at most 420 divisions",
           macs_box_rate == 640 and macs_state == 9600 and divs == 420)
+
+# ---------------------------------------------------------------- lift compensation (entry 08, section 7): what it does to r_H
+# The QP solves for V = U - Uc. dU per correction and G are the same matrices; only the box and rate bounds move, by Uc.
+pl = traj_fig8(T_s=6.0); pl[0, :, 2] += 1.0
+T = pl.shape[1]
+Uc_all = lift_command(pl)
+KINDS9 = {"up 0.16 m": np.array([0, 0, 0.16, 0]), "down 0.16 m": np.array([0, 0, -0.16, 0]), "lateral 0.05 m": None}
+Phi, G0, G1, d, c = plant_disc()
+x = np.zeros(NX); x[2] = 1.0; fhat = np.zeros(NU); hist = [np.zeros(NU)] * (d + 3)
+R, inside, shift_ok, n_in, limiting = {k: [] for k in KINDS9}, True, True, 0, set()
+for k in range(T - 1):
+    v_prev = hist[0]
+    xh = Ad @ np.r_[x[:12], fhat] + Bd @ v_prev
+    Fw = full_window(pl, np.zeros((T, 4)), k + 1)
+    Uc = Uc_all[np.clip(np.arange(k + 1, k + 1 + N), 0, T - 1)].reshape(-1)
+    u_prev = v_prev + Uc_all[k]                                                  # the real command in flight
+    z, flag = qp.solve(xh, u_prev, Fw, Uc)
+    V = z[:nU]
+    if k > 150 and k % 3 == 0:
+        h0, h1 = h_vec(xh, u_prev), h_vec(xh, u_prev, Uc)
+        shift_ok &= np.array_equal(h0[4 * nU:], h1[4 * nU:])                       # tilt and altitude rows
+        shift_ok &= np.abs((h1 - G @ V)[:4 * nU] - (h0 - G @ (V + Uc))[:4 * nU]).max() < 1e-15   # room of the REAL command
+        for name, vec in KINDS9.items():
+            if vec is None:
+                vel = pl[1, k + 1, :2]; vec = np.r_[0.05 * vel / max(np.linalg.norm(vel), 1e-9), 0, 0]
+            dR = np.tile(vec, NWS); dU = DU_DR @ dR
+            (on, row), off = ratio_test(V, dU, xh, u_prev, Uc), ratio_test(V, dU, xh, v_prev)[0]
+            if row is not None:
+                limiting.add(ROW_KIND[row][:-1])
+            R[name].append((off, on))
+            dF = np.zeros_like(Fw); dF[POS_COLS] = dR
+            z2, _ = qp.solve(xh, u_prev, Fw + 0.999 * on * dF, Uc)
+            inside &= np.abs(z2[:nU] - affine_U(xh, Fw + 0.999 * on * dF)).max() < 1e-9; n_in += 1
+    x, fhat, hist = lin_step(x, fhat, hist, V[:NU], Phi, G0, G1, d, c)
+R = {k: np.array(v) for k, v in R.items()}
+for k, v in R.items():
+    print(f"   {k:15s} r_H mean: without compensation {v[:, 0].mean():.4f}, with {v[:, 1].mean():.4f}; change {np.min(v[:, 1] - v[:, 0]):+.4f} to "
+          f"{np.max(v[:, 1] - v[:, 0]):+.4f}; r_H < 1 in {np.mean(v[:, 0] < 1)*100:.0f} % and {np.mean(v[:, 1] < 1)*100:.0f} %")
+rep.check("lift compensation: Result 1 holds unchanged: up to r_H the QP follows the same affine law in V (to 1e-9)", inside and n_in > 400, f"{n_in} cases")
+rep.check("lift compensation moves only the box and rate bounds; the room in them is that of the real command; tilt and altitude rows are untouched", shift_ok)
+rep.check("the compensation uses at most 0.0045 N of the 0.0489 N ceiling headroom (9.2 %) on the figure-8", abs(Uc_all.max() - 0.00448) < 1e-5 and abs(Uc_all.max() / U_MAX - 0.092) < 1e-3)
+rep.check("effect on r_H on the figure-8: at most 0.003 either way, mean unchanged (0.718 for a 0.16 m vertical shift); the limiting row is always a rate row",
+          all(np.abs(v[:, 1] - v[:, 0]).max() < 0.0031 and abs(np.mean(v[:, 1] - v[:, 0])) < 2e-4 for v in R.values()) and limiting == {"rate"}
+          and abs(R["up 0.16 m"][:, 1].mean() - 0.718) < 1e-3, f"limiting rows: {limiting}")
+
+# ---------------------------------------------------------------- the exact feedforward (entry 08, section 8): the tilt rows move too
+from exactff08 import planned_parts  # noqa: E402
+for period, label, lead in ((3.0, "figure-8, 3.0 s", 0.05), (2.8, "figure-8, 2.8 s", 0.15)):
+    pl = traj_fig8(T_s=6.0, period=period); pl[0, :, 2] += 1.0
+    T = pl.shape[1]
+    parts = {s: planned_parts(pl, s) for s in ("lift", "exact_full")}
+    x = np.zeros(NX); x[2] = 1.0; fhat = np.zeros(NU); hist = [np.zeros(NU)] * (d + 3)
+    R, rows, inside, moved_ok, n_in, n_act = {}, {}, True, True, 0, 0
+    for k in range(T - 1):
+        v_prev = hist[0]
+        xh = Ad @ np.r_[x[:12], fhat] + Bd @ v_prev
+        Fw = full_window(pl, np.zeros((T, 4)), k + 1)
+        ku, kx = np.clip(np.arange(k + 1, k + 1 + N), 0, T - 1), np.clip(np.arange(k + 2, k + 2 + N), 0, T - 1)
+        V = affine_U(xh, Fw)
+        if k > 150 and k % 3 == 0:
+            vel = pl[1, k + 1, :2]; ahead = lead * vel / max(np.linalg.norm(vel), 1e-9)
+            for name, vec in (("up 0.16 m", [0, 0, 0.16, 0]), ("ahead", [*ahead, 0, 0]), ("behind", [*-ahead, 0, 0])):
+                dR = np.tile(vec, NWS); dU = DU_DR @ dR
+                dF = np.zeros_like(Fw); dF[POS_COLS] = dR
+                for s in ("off", "lift", "exact_full"):
+                    Uc, Tc, u_prev = 0.0, 0.0, v_prev
+                    if s != "off":
+                        Xc_, Uc_ = parts[s]
+                        Uc, Tc, u_prev = Uc_[ku].reshape(-1), Xc_[kx][:, 6:8].reshape(-1), v_prev + Uc_[k]
+                    h = h_vec(xh, u_prev, Uc, Tc)
+                    if (h - G @ V).min() < 1e-9:
+                        n_act += 1; R.setdefault((name, s), []).append(np.nan); continue        # Result 1 needs no active row
+                    r, row = ratio_test(V, dU, xh, u_prev, Uc, Tc)
+                    R.setdefault((name, s), []).append(r)
+                    if row is not None:
+                        rows.setdefault((name, s), []).append(ROW_KIND[row][:-1] if row < 400 else "alt")
+                    if s == "exact_full":
+                        # the room in every row is that of the real command and the real tilt
+                        real = h_vec(xh, u_prev) - G @ (V + Uc)
+                        real[4 * nU:4 * nU + 40] = h_vec(xh, 0 * u_prev)[4 * nU:4 * nU + 40] - G_tilt @ V - Tc
+                        real[4 * nU + 40:4 * nU + 80] = h_vec(xh, 0 * u_prev)[4 * nU + 40:4 * nU + 80] + G_tilt @ V + Tc
+                        real[4 * nU + 80:] = h[4 * nU + 80:] + G_alt @ V
+                        moved_ok &= np.abs(h - G @ V - real).max() < 1e-13
+                        z2, _ = qp.solve(xh, u_prev, Fw + 0.999 * r * dF, Uc, Tc)
+                        inside &= np.abs(z2[:nU] - affine_U(xh, Fw + 0.999 * r * dF)).max() < 1e-9 and np.abs(z2[nU:]).max() < 1e-9
+                        n_in += 1
+        x, fhat, hist = lin_step(x, fhat, hist, V[:NU], Phi, G0, G1, d, c)
+    print(f"   {label}: evaluations with a row already active: {n_act}")
+    for name in ("up 0.16 m", "ahead", "behind"):
+        base = np.array(R[name, "off"])
+        for s in ("off", "lift", "exact_full"):
+            v = np.array(R[name, s]); kinds = rows.get((name, s), [])
+            print(f"      {name:14s} {s:10s} mean r_H {np.nanmean(v):.4f}; change against off {np.nanmin(v - base):+.4f} to {np.nanmax(v - base):+.4f}; "
+                  f"below 1 in {np.mean(v < 1)*100:.0f} %; limiting rows { {q: kinds.count(q) for q in sorted(set(kinds))} }")
+    Xc_, Uc_ = parts["exact_full"]
+    print(f"      largest known command {np.abs(Uc_).max():.5f} N (max {Uc_.max():.5f}, min {Uc_.min():.5f}), largest known tilt {np.degrees(np.abs(Xc_[:, 6:8]).max()):.3f} deg, "
+          f"largest change per period {np.abs(np.diff(Uc_, axis=0)).max():.5f} N of {DU_MAX:.4f}")
+    rep.check(f"{label}: exact feedforward: Result 1 holds: up to r_H the QP follows the same affine law with zero slacks (to 1e-9)", inside and n_in > 300, f"{n_in} cases")
+    rep.check(f"{label}: exact feedforward: the room in every row is that of the real command and the real tilt", moved_ok)
+    change = {s: np.array(R["behind", s]) - np.array(R["behind", "off"]) for s in ("lift", "exact_full")}
+    tilt_n = [rows.get(("behind", s), []).count("tilt") for s in ("off", "exact_full")]
+    rep.check(f"{label}: r_H changes by less than 0.005 where the rate limits; where the tilt limits it rises, by up to 0.078 (2.8 s plan only)",
+              max(np.abs(np.array(R[n_, "exact_full"]) - np.array(R[n_, "off"])).max() for n_ in ("up 0.16 m", "ahead")) < 0.005
+              and ((tilt_n == [0, 0] and not change["exact_full"].any()) if period == 3.0 else
+                   (tilt_n == [23, 20] and abs(change["exact_full"].max() - 0.0777) < 1e-3 and change["exact_full"].min() > -0.005)), f"tilt rows {tilt_n}")
 
 raise SystemExit(rep.finish())

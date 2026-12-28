@@ -40,10 +40,16 @@ ROW_KIND = (["box+"] * nU + ["box-"] * nU + ["rate+"] * nU + ["rate-"] * nU
 YROWS = np.array([k * NX + i for k in range(1, N + 1) for i in range(3)])       # predicted positions k = 1..N
 
 
-def h_vec(x0, u_prev):
+def h_vec(x0, u_prev, Uc=0.0, Tc=0.0):
+    """Uc (4N), Tc (2N): known parts of the command and of (roll, pitch) at k = 1 ... N (entry 08, sections 7 and 8). The
+    rows are then for V = U - Uc and for x0 without its known part; u_prev stays the real command. Uc moves the box and
+    rate bounds, Tc the tilt bounds, and neither moves G."""
+    tilt0 = S_tilt @ x0 + Tc
     rate_off = np.zeros(nU); rate_off[:NU] = u_prev
-    return np.r_[np.full(nU, U_MAX), np.full(nU, -U_MIN), DU_MAX + rate_off, DU_MAX - rate_off,
-                 TILT_MAX - S_tilt @ x0, TILT_MAX + S_tilt @ x0, -(Z_MIN - S_alt @ x0)]
+    Uc = np.zeros(nU) + Uc
+    rate_off = rate_off - D_rate @ Uc
+    return np.r_[U_MAX - Uc, -U_MIN + Uc, DU_MAX + rate_off, DU_MAX - rate_off,
+                 TILT_MAX - tilt0, TILT_MAX + tilt0, -(Z_MIN - S_alt @ x0)]
 
 
 def f_vec(x0, Fwin):
@@ -74,14 +80,17 @@ class TrajQP:
         Ga = np.hstack([G_alt, np.zeros((N, 1)), np.ones((N, 1))])
         self.A = np.vstack([np.hstack([D_rate, np.zeros((nU, n_s))]), Gt, Ga])
 
-    def solve(self, x0, u_prev, Fwin):
+    def solve(self, x0, u_prev, Fwin, Uc=0.0, Tc=0.0):
+        """With Uc and Tc, x0 and the returned commands are those of the linear part (see h_vec)."""
         import daqp
+        Uc = np.zeros(nU) + Uc
+        rate_off = -D_rate @ Uc
+        rate_off[:NU] += u_prev
         f = np.r_[f_vec(x0, Fwin), RHO1, RHO1]
-        bl_s = np.r_[np.full(nU, U_MIN), 0.0, 0.0]
-        bu_s = np.r_[np.full(nU, U_MAX), 1e30, 1e30]
-        rate_l = np.full(nU, -DU_MAX); rate_u = np.full(nU, DU_MAX)
-        rate_l[:NU] += u_prev; rate_u[:NU] += u_prev
-        tu = np.r_[TILT_MAX - S_tilt @ x0, TILT_MAX + S_tilt @ x0]
+        bl_s = np.r_[U_MIN - Uc, 0.0, 0.0]
+        bu_s = np.r_[U_MAX - Uc, 1e30, 1e30]
+        rate_l, rate_u = rate_off - DU_MAX, rate_off + DU_MAX
+        tu = np.r_[TILT_MAX - S_tilt @ x0 - Tc, TILT_MAX + S_tilt @ x0 + Tc]
         bl = np.r_[bl_s, rate_l, np.full(len(tu), -1e30), Z_MIN - S_alt @ x0]
         bu = np.r_[bu_s, rate_u, tu, np.full(N, 1e30)]
         z, fval, flag, info = daqp.solve(self.H, f, self.A, bu, bl, primal_tol=1e-9)
@@ -89,10 +98,10 @@ class TrajQP:
 
 
 # ------------------------------------------------------------------ the three ratios
-def ratio_test(U, dU, x0, u_prev, tol=1e-12):
-    """r_H: largest beta in [0, 1] with G (U + beta dU) <= h. Returns (r, index of the limiting row or None).
+def ratio_test(U, dU, x0, u_prev, Uc=0.0, Tc=0.0, tol=1e-12):
+    """r_H: largest beta in [0, 1] with G (U + beta dU) <= h. With Uc and Tc, U is the linear part V (see h_vec). Returns (r, index of the limiting row or None).
     A row already at or beyond its bound that the correction pushes further gives r_H = 0."""
-    slack = np.maximum(h_vec(x0, u_prev) - G @ U, 0.0)
+    slack = np.maximum(h_vec(x0, u_prev, Uc, Tc) - G @ U, 0.0)
     rate = G @ dU
     pos = rate > tol
     if not pos.any():

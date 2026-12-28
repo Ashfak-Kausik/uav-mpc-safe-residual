@@ -1,0 +1,59 @@
+# Phase 3: the nominal MPC in MuJoCo. SI units, angles in rad. Every value cites the notebook entry that fixes it.
+# Nothing here is tuned on Phase 3 results.
+
+[mpc]                              # entry 06, sections 4 and 5
+dt = 0.010                         # control period (entry 05)
+horizon = 20
+dev_position = 0.10                # Bryson: weight = 1 / deviation^2
+dev_velocity = 0.50
+dev_tilt = 0.35
+dev_yaw = 0.50
+dev_rate = 2.0
+rate_limit_ranges_per_s = 25.0     # a quarter of the thrust range per 10 ms
+tilt_max = 0.35
+z_min = 0.0
+rho1 = 1e4
+rho2 = 1e2
+feedforward = "exact_full"         # entry 08, section 8. off: Phase 3; lift: Phase 3b; exact_diag, exact_full: Phase 3c
+
+[sim]
+h = 0.001                          # plant step (entry 05)
+stop_position_error = 2.0          # m: a run beyond this counts as diverged and stops
+
+[score]                            # interior window of entry 08, section 5
+head = 1.5                         # s left out at the start
+tail = 1.0                         # s left out at the end
+
+[perturbation]                     # start offset for the delay runs: hover is an exact equilibrium, so an unstable
+seed = 20261228                    # loop needs something to grow from
+position = 1e-3                    # m, length of the random start offset
+
+[flights.hover]
+kind = "hover"
+duration = 5.0
+
+[flights.step]                     # entry 08, section 5
+kind = "step"
+delta = [0.1, 0.0, 0.0, 0.0]
+t_step = 0.5
+duration = 6.0
+
+[flights.line]                     # entry 08, section 5: the 1 m/s ramp
+kind = "line"
+speed = 1.0
+tb = 1.0
+duration = 6.0
+
+[flights.circle]                   # entry 08, section 7: 1.05 m/s, 2.19 m/s^2, 12.6 deg of tilt once faded in
+kind = "circle"
+radius = 0.5
+period = 3.0
+tb = 3.0                           # shortest quarter second with planned tilt <= 17 deg (Phase 3: 1.5, 3b: 2.5)
+duration = 9.0
+
+[flights.figure8]                  # entry 08, section 5
+kind = "figure8"
+amplitude = 0.28
+period = 3.0
+tb = 1.5
+duration = 9.0

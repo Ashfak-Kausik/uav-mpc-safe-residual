@@ -128,11 +128,12 @@ def ref_of(D):
 
 
 # ------------------------------------------------------------------ perturbed linear plant
-def plant_disc(mass_ratio=1.0, drag_scale=0.0, tau_ratio=1.0, D=0.0):
+def plant_disc(mass_ratio=1.0, drag_scale=0.0, tau_ratio=1.0, D=0.0, I=P.I_full):
     """Discrete perturbed plant (about its own trim), with the injected delay D plus the modelled one-period
-    computation delay: x+ = Phi x + G0 u_{k-d} + G1 u_{k-d-1} + c (c = mass bias)."""
+    computation delay: x+ = Phi x + G0 u_{k-d} + G1 u_{k-d-1} + c (c = mass bias). The plant has the full inertia
+    matrix (decision of 2026-12-28); I = P.I_diag gives the plant used before that date."""
     from plant07 import D_HOVER, DZ_OVER_DXY
-    A, B = continuous(tau=P.tau_m * tau_ratio)
+    A, B = continuous(tau=P.tau_m * tau_ratio, I=I)
     mp = P.m * mass_ratio
     A[5, 12:16] = 1 / mp
     d_ = drag_scale * D_HOVER
@@ -156,12 +157,14 @@ def pos_window(dr, k):
     return dr[idx].reshape(-1)
 
 
-def simulate(plan, law="traj", dr=None, x0=None, Kc=None, full=False, **mm):
+def simulate(plan, law="traj", dr=None, x0=None, Kc=None, full=False, acc=None, **mm):
     """Linear closed loop, implementation (b): at step k the controller predicts x_{k+1|k} with the command in
     flight and computes u_k for time k+1 from the plan window starting at k+1 (+ the correction window).
     law = "const": entry-06 MPC for tracking with the set-point r_{k+1} (ablation; no feedforward).
-    dr: reference correction (T x 4), position/yaw only. Kc: state-feedback correction dr_k = Kc x_rigid,k."""
+    dr: reference correction (T x 4), position/yaw only. Kc: state-feedback correction dr_k = Kc x_rigid,k.
+    acc: extra acceleration of the plant (T x 3), held over each period: a force the linear model does not have."""
     Phi, G0, G1, d, c = plant_disc(**mm)
+    acc_in = np.zeros((NX, 3)); acc_in[0:3] = DT**2 / 2 * np.eye(3); acc_in[3:6] = DT * np.eye(3)
     T = plan.shape[1]
     ref = plan[0]
     dr = np.zeros((T, 4)) if dr is None else dr
@@ -181,9 +184,37 @@ def simulate(plan, law="traj", dr=None, x0=None, Kc=None, full=False, **mm):
             u = Kx @ xhat + Kr @ (ref[kk] + dr[kk] + fb)
         Uh[k] = u
         hist = [u] + hist[:-1]
-        x = Phi @ x + G0 @ hist[d] + G1 @ hist[d + 1] + c
+        x = Phi @ x + G0 @ hist[d] + G1 @ hist[d + 1] + c + (0 if acc is None else acc_in @ acc[k])
         fhat = A_LAG * fhat + (1 - A_LAG) * u_prev
     return (Y, Uh, Xh) if full else Y
+
+
+def lift_thrust(D):
+    """Entry 08, section 7: (dT, dT') from the plan D (6 x T x 4): the thrust that tilting costs, and its rate.
+    dT = m (|a + g e3| - (a_z + g)), with a the PLANNED acceleration; dT' uses the planned jerk."""
+    a, j = D[2][:, :3], D[3][:, :3]
+    b = a + np.array([0, 0, P.g])
+    n = np.linalg.norm(b, axis=1)
+    return P.m * (n - b[:, 2]), P.m * (np.sum(b * j, axis=1) / n - j[:, 2])
+
+
+def lift_command(D):
+    """Commanded thrust per rotor that delivers dT through the motor lag: (dT + tau_m dT') / 4 (T x 4)."""
+    dT, dTd = lift_thrust(D)
+    return np.repeat((dT + P.tau_m * dTd)[:, None] / 4, 4, axis=1)
+
+
+def force_error(D, compensated):
+    """Acceleration (T x 3) that the vehicle has on the plan and the linear model does not: thrust T along the body z
+    of the PLANNED small-angle attitude (roll -y''/g, pitch x''/g), minus what the model assumes. Forces only: the
+    attitude kinematics, the gyroscopic term and the constraints are left out (the full inertia is in plant_disc). This is the prediction of entry 08, section 7."""
+    a = D[2][:, :3]
+    T = P.m * (a[:, 2] + P.g) + (lift_thrust(D)[0] if compensated else 0)
+    th = np.column_stack([-a[:, 1] / P.g, a[:, 0] / P.g])                  # roll, pitch
+    n = np.linalg.norm(th, axis=1)
+    s = np.sinc(n / np.pi)                                                  # sin(n)/n
+    b3 = np.column_stack([s * th[:, 1], -s * th[:, 0], np.cos(n)])          # body z for the rotation vector (roll, pitch, 0)
+    return (T / P.m)[:, None] * b3 - np.array([0, 0, P.g]) - a
 
 
 def closed_loop_traj(Kc=None, **mm):

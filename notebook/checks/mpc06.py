@@ -158,7 +158,9 @@ class OSQPSolver:
 
 
 # ------------------------------------------------------------------ closed-loop analysis (unconstrained law)
-def plant_matrices(tau_true=P.tau_m, I=P.I_diag):
+def plant_matrices(tau_true=P.tau_m, I=P.I_full):
+    """The PLANT: full inertia matrix (decision of 2026-12-28). The controller keeps its diagonal model (Ad, Bd).
+    I = P.I_diag gives the plant used before that date."""
     A, B = continuous(tau=tau_true, I=I)
     return A, B
 
@@ -175,7 +177,7 @@ def frac_delay_gammas(A, B, D):
     return Phi, Ga, expm(A * (1 - eps) * DT) @ Gb, d
 
 
-def closed_loop(tau_true=P.tau_m, D=0.0, I=P.I_diag, impl=None, extra=None, Kfb=None, Kref=None, thrust="estimate"):
+def closed_loop(tau_true=P.tau_m, D=0.0, I=P.I_full, impl=None, extra=None, Kfb=None, Kref=None, thrust="estimate"):
     """Linear closed loop: plant (true lag tau_true, injected delay D) + MPC law, with the delivered thrusts
     estimated by the controller's own lag model (thrust is not measured on board).
 
@@ -253,7 +255,7 @@ def spectral_radius(Acl):
     return float(np.max(np.abs(np.linalg.eigvals(Acl))))
 
 
-def loop_at_plant_input(w, tau_true=P.tau_m, impl=None):
+def loop_at_plant_input(w, tau_true=P.tau_m, impl=None, I=P.I_full):
     """Loop gain L(e^{jw dt}) broken at the controller output (commanded thrusts), with the controller's
     internal lag model. Returned in wrench coordinates (T, tau_x, tau_y, tau_z): L_w = MIX L MIX^{-1};
     negative-feedback convention.
@@ -261,7 +263,7 @@ def loop_at_plant_input(w, tau_true=P.tau_m, impl=None):
     impl b: u = (I - Kx Phi_f F2 - Kx Gam z^-1)^{-1} Kx Phi_r x_rigid,  F2 = (1 - a)/(z (z - a));
             plant driven by u delayed one period (computation)."""
     impl = impl or IMPL
-    A, B = plant_matrices(tau_true)
+    A, B = plant_matrices(tau_true, I)
     Phi, Gam = zoh(A, B, DT)
     z = np.exp(1j * w * DT)
     X = np.linalg.solve(z * np.eye(NX) - Phi, Gam)           # x per unit applied command
@@ -277,9 +279,9 @@ def loop_at_plant_input(w, tau_true=P.tau_m, impl=None):
     return MIX @ L @ np.linalg.inv(MIX)
 
 
-def channel_margins(n_freq=40000, impl=None, tau_true=P.tau_m):
+def channel_margins(n_freq=40000, impl=None, tau_true=P.tau_m, I=P.I_full):
     ws = np.logspace(-1, np.log10(np.pi / DT * 0.9999), n_freq)
-    Ls = np.array([np.diag(loop_at_plant_input(w, tau_true=tau_true, impl=impl)) for w in ws])   # (n_freq, 4)
+    Ls = np.array([np.diag(loop_at_plant_input(w, tau_true=tau_true, impl=impl, I=I)) for w in ws])   # (n_freq, 4)
     out = {}
     for ch, name in enumerate(["collective", "roll", "pitch", "yaw"]):
         L = Ls[:, ch]

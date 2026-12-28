@@ -199,3 +199,18 @@ def test_interface_step_converges_to_reference_at_first_order():
     g2, g1 = gap(2e-3), gap(1e-3)
     print(f"interface-step gap at 0.2 s: h = 2 ms {g2:.2e}, 1 ms {g1:.2e}")
     assert 1.9 < g2 / g1 < 2.1
+
+
+@pytest.mark.parametrize("steps", [0, 1, 2, 10, 20, 30])
+def test_injected_delay_is_exact(monkeypatch, steps):
+    """notebook/checks/plant07.py and src/closed_loop.py release a command exactly D after it entered (entry 07, s.3)."""
+    monkeypatch.syspath_prepend(str(CHECKS))
+    import plant07
+    from src.closed_loop import DelayBuffer
+    old = plant07.Plant(D=steps * P.h)
+    old.reset()
+    new = DelayBuffer(steps * P.h, P.h, np.full(4, P.f_hover))
+    commands = [np.full(4, 1.0 + i) for i in range(50)]
+    expected = [np.full(4, P.f_hover)] * steps + commands[:50 - steps]
+    assert np.array_equal([old.delayed(u) for u in commands], expected)
+    assert np.array_equal([new(u) for u in commands], expected)
