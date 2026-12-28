@@ -265,6 +265,13 @@ Each check asserted a number that rounding decided, so it passed or failed depen
 - **What does not change.** The stability condition $\gamma_E\bar\alpha L_N < 1$, the trust limits, and every check result.
 - **For entry 14.** A theorem that bounds the state or the tracking error must use the second bound.
 
+## 2026-12-28 — `src/` opened for the nominal MPC (Phase 3)
+
+- **Decision.** The nominal MPC may now be written in `src/`, together with what it needs to fly: the plans with their analytic derivatives, and the closed-loop runner on the MuJoCo interface. This extends the decision of 2026-12-21, which opened `src/` for the plant only.
+- **What stays closed.** The residual and the supervisor. No code for either may enter `src/`.
+- **Why now.** The controller rests on entries 05 to 08, which are finished: the timing (05), the constraints and weights (06), the perturbed plant (07), and the reference content (08, sections 1 and 2).
+- **What is built.** The trajectory-tracking MPC of entry 08 with the constraints of entry 06, in implementation (b). Its design is not changed here, and a learned correction never modifies it: a correction may only shift the position and yaw entries of the reference.
+
 ## 2026-11-12 — Critical open problem before entry 05 and beyond: F-2
 
 **The reference correction for a dynamic (zero-DC) mismatch is undefined.** The proposal maps the predicted mismatch to "the reference offset that cancels it at steady state". Motor-lag error and delay do not move the equilibrium (entry 04), so they have no steady-state effect, and such a map has nothing to cancel for them. It either does nothing, or, through a noisy prediction, injects a purely state-dependent signal that adds loop gain.
