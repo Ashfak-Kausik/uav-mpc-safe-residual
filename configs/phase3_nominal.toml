@@ -14,7 +14,7 @@ tilt_max = 0.35
 z_min = 0.0
 rho1 = 1e4
 rho2 = 1e2
-lift_compensation = true           # entry 08, section 7; false is the controller flown in Phase 3
+feedforward = "exact_full"         # entry 08, section 8. off: Phase 3; lift: Phase 3b; exact_diag, exact_full: Phase 3c
 
 [sim]
 h = 0.001                          # plant step (entry 05)
@@ -48,7 +48,7 @@ duration = 6.0
 kind = "circle"
 radius = 0.5
 period = 3.0
-tb = 2.5                           # shortest quarter second with planned tilt below 20 deg (1.5 s until 2026-12-28)
+tb = 3.0                           # shortest quarter second with planned tilt <= 17 deg (Phase 3: 1.5, 3b: 2.5)
 duration = 9.0
 
 [flights.figure8]                  # entry 08, section 5

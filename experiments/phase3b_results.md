@@ -1,5 +1,7 @@
 # Phase 3b results: full inertia, exact delay, lift compensation
 
+> **Settings changed since (2026-12-29).** To reproduce the numbers below, use `feedforward = "lift"` (after) or `"off"` (before), and `tb = 2.5` for the circle. See [phase3c_results.md](phase3c_results.md).
+
 2026-12-28. Predictions were written first, in [phase3b_predictions.md](phase3b_predictions.md) and notebook entry 08, section 7. Settings: [configs/phase3_nominal.toml](../configs/phase3_nominal.toml). No weight was changed. "Interior" leaves out the first 1.5 s and the last 1 s.
 
 ## 1. Plant analysed with the full inertia matrix
@@ -81,14 +83,16 @@ Before the compensation, the plain error on the figure-8 *fell* when a delay was
 
 ## 7. Control period, with compensation
 
+> **The solve times below are unreliable (marked 2026-12-29).** It cannot be confirmed that the CPU was idle. The same 10 ms call took 1.3 ms here and 0.68 ms in Phase 3, more than the added feedforward is known to explain. They were not remeasured: on 2026-12-29 another job was using 12 of the 16 cores. The frozen controller (`exact_full`) has not been timed on an idle CPU at all. To do: `phase3_period.py` on an idle machine. Tracking and delay margins do not depend on the processor and stand.
+
 | | 5 ms | 10 ms | 20 ms |
 |---|---|---|---|
 | Figure-8 / circle RMS, interior | 2.50 / 3.92 mm | 2.64 / 4.08 mm | 2.97 / 4.44 mm |
 | Delay margin: MuJoCo / continuous | 24.25 / 23.73 ms | 23.54 / 23.02 ms | 22.56 / 22.04 ms |
-| DAQP solve, figure-8: median / max | 0.059 / 0.12 ms | 0.018 / 0.04 ms | 0.007 / 0.01 ms |
-| Whole Python call, figure-8: median / max | 4.5 / 7.2 ms | 1.3 / 2.4 ms | 0.9 / 1.2 ms |
+| DAQP solve, figure-8: median / max (unreliable) | 0.059 / 0.12 ms | 0.018 / 0.04 ms | 0.007 / 0.01 ms |
+| Whole Python call, figure-8: median / max (unreliable) | 4.5 / 7.2 ms | 1.3 / 2.4 ms | 0.9 / 1.2 ms |
 
-At 5 ms, 48 of 1800 figure-8 calls overran the period; at 10 and 20 ms none did. PC times vary with the processor clock between runs.
+At 5 ms, 48 of 1800 figure-8 calls overran the period; at 10 and 20 ms none did. These counts are unreliable for the same reason.
 
 ## Reproduce
 

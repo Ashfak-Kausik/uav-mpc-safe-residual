@@ -328,6 +328,113 @@ So a paired comparison is only valid between flights of the *same* controller. (
 
 ---
 
+## 8. The exact rigid-body feedforward (2026-12-29)
+
+*This replaces the lift-only compensation of section 7 as the default. The derivation and the predictions were written before the controller was coded.*
+
+**The problem in plain words.** Section 7 corrected the *length* of the planned thrust. Three small-angle errors remain, all of them known physics:
+- the planned tilt is $a/g$, where the exact angle is $\arctan(a/g)$, so the sideways push is up to about 4 percent too strong;
+- the planned body rate is the derivative of the small angles, which is not the body rate of a vehicle that is already tilted;
+- the planned torque uses the diagonal inertia and leaves out the gyroscopic term.
+
+The cure is to ask what the *exact* rigid body must do to fly the plan, and to give the QP the difference between that and its own linear picture.
+
+**Step 1: thrust and attitude.** The rotors must provide the force $m\mathbf b$, with $\mathbf b = \mathbf a + g\,\mathbf e_3$ and $\mathbf a$ the planned acceleration. They push along body z only. So the body z axis must be $\mathbf b/|\mathbf b|$ and the thrust $T = m|\mathbf b|$, exactly as in section 7.
+
+This fixes the attitude up to a turn about body z, which the planned yaw ψ fixes. "Yaw" here is the heading that the controller itself measures (entry 06, section 2): $\mathbf q = \mathbf q_z(\psi)\otimes\mathbf q_{\text{tilt}}$, with no z component in $\mathbf q_{\text{tilt}}$. A different definition of yaw would hand the controller a yaw error that does not exist. Let $\boldsymbol\beta$ be the direction of $\mathbf b$ seen from the heading frame. The shortest turn that takes the vertical to $\boldsymbol\beta$ is
+
+$$\boldsymbol\beta = \mathbf R_z(-\psi)\,\frac{\mathbf b}{|\mathbf b|}, \qquad \mathbf q_{\text{tilt}} = \frac{\big[\,1+\beta_z,\; -\beta_y,\; \beta_x,\; 0\,\big]}{\sqrt{2(1+\beta_z)}} .$$
+
+The signs are those of entry 00: to push towards +x ($\beta_x > 0$) the pitch must be positive, nose down; to push towards +y the roll must be negative. As a rotation vector, which is the MPC's tilt state, this is
+
+$$(\text{roll}, \text{pitch}) = \vartheta\,\frac{(-\beta_y,\ \beta_x)}{\sqrt{\beta_x^2+\beta_y^2}}, \qquad \vartheta = \arccos\beta_z .$$
+
+**Step 2: body rate.** Entry 03 gives $\dot{\mathbf q} = \tfrac12\,\mathbf q\otimes[0,\boldsymbol\omega]$. Multiplying from the left by the conjugate $\mathbf q^*$ isolates the rate:
+
+$$[0,\ \boldsymbol\omega] = 2\,\mathbf q^*\otimes\dot{\mathbf q} .$$
+
+$\dot{\mathbf q}$ follows from the planned jerk through the chain rule. One consequence is easy to miss: when the tilt *direction* turns, as on the circle, $\omega_z$ is not zero even though the heading is constant.
+
+**Step 3: torque.** Euler's equation (entry 03), solved for the torque:
+
+$$\boldsymbol\tau = \mathbf I\,\dot{\boldsymbol\omega} + \boldsymbol\omega\times(\mathbf I\,\boldsymbol\omega) .$$
+
+$\mathbf I$ is the *full* inertia matrix, here and nowhere else in the controller. The prediction model, the terminal cost and the feedback gain keep the diagonal matrix.
+
+**Step 4: rotors and motor lag.** The mixer turns $(T, \boldsymbol\tau)$ into rotor thrusts, and the lag is inverted as before:
+
+$$\mathbf f_e = \mathbf M^{-1}\begin{bmatrix} T \\ \boldsymbol\tau \end{bmatrix}, \qquad \mathbf u_e = \mathbf f_e + \tau_m\,\dot{\mathbf f}_e .$$
+
+$\dot{\mathbf f}_e$ needs $\dot{\boldsymbol\tau} = \mathbf I\ddot{\boldsymbol\omega} + \dot{\boldsymbol\omega}\times\mathbf I\boldsymbol\omega + \boldsymbol\omega\times\mathbf I\dot{\boldsymbol\omega}$, and so $\ddot{\boldsymbol\omega}$. That is the fifth derivative of the position, the last one the plan supplies. All derivatives are analytic.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf a$, $\mathbf b$ | Planned acceleration; $\mathbf a + g\,\mathbf e_3$ | m/s² |
+| $\boldsymbol\beta$ | Direction of $\mathbf b$ in the heading frame (unit vector) | none |
+| ψ, ϑ | Planned heading; exact planned tilt angle | rad |
+| $\mathbf q$, $\mathbf q_z$, $\mathbf q_{\text{tilt}}$ | Exact planned attitude, and its heading and tilt parts | none |
+| $\boldsymbol\omega$ | Exact planned body rate, body axes | rad/s |
+| $\mathbf I$, $\boldsymbol\tau$ | Full inertia matrix; planned torque | kg m², N m |
+| $\mathbf M$, $\tau_m$ | Mixer (entry 01); motor time constant | mixed, s |
+| $\mathbf x_e$, $\mathbf f_e$, $\mathbf u_e$ | Exact planned state, delivered and commanded rotor thrusts | mixed, N, N |
+
+**Where it enters the QP.** The same change of variable as in section 7, now for the state too. Section 2 gives the *linear* picture of the plan, $\boldsymbol\xi$ and $\mathbf u_{\text{ref}}$. The known planned parts are the differences
+
+$$\mathbf x_c = \mathbf x_e - \boldsymbol\xi, \qquad \mathbf u_c = \mathbf u_e - \mathbf u_{\text{ref}},$$
+
+and the QP works on $\tilde{\mathbf x} = \mathbf x - \mathbf x_c$ and $\mathbf v = \mathbf u - \mathbf u_c$. Position, velocity and yaw have no difference, so $\mathbf x_c$ is nonzero only in tilt, body rate and rotor thrust. When the vehicle is exactly on the exact plan, $\tilde{\mathbf x} = \boldsymbol\xi$: the QP sees a perfect linear flight and asks for nothing. Its Hessian and gradient are untouched.
+
+**The limits, rewritten.** They must hold for the real command and the real tilt:
+- box: $u_{\min} - \mathbf u_{c,k} \le \mathbf v_k \le u_{\max} - \mathbf u_{c,k}$, now with a different value for each rotor;
+- rate: as in section 7, with the real command in flight for the first step;
+- **tilt (new):** $-\theta_{\max} - \theta_{c,k} \le \tilde\theta_k \le \theta_{\max} - \theta_{c,k}$ for roll and for pitch, at $k = 1 \dots N$;
+- altitude: unchanged, because $\mathbf x_c$ has no position part.
+
+The exact tilt is *smaller* than $a/g$, so $\theta_c$ always points against the planned tilt, and the tilt limit now leaves *more* room on the side the plan leans to. Section 7 compared the small-angle tilt with the limit, which was slightly too strict.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\boldsymbol\xi$, $\mathbf u_{\text{ref}}$ | Linear picture of the plan (section 2) | mixed, N |
+| $\mathbf x_c$, $\mathbf u_c$ | Known planned parts of state and command | mixed, N |
+| $\tilde{\mathbf x}$, $\mathbf v$ | What the QP works on | mixed, N |
+| $\theta_{c,k}$, $\theta_{\max}$ | Roll or pitch part of $\mathbf x_c$ at horizon step $k$; tilt limit | rad |
+
+**Why the feedback cannot change.** $\mathbf x_c$ and $\mathbf u_c$ depend on the plan and on time only. With no constraint active, $\mathbf u = \mathbf K(\mathbf x - \mathbf x_c) + (\text{terms of the plan})$. A disturbance of the state is multiplied by the same $\mathbf K$. The gain, the closed-loop matrix, the delay limit, the loop gains and $\bar\gamma$ are therefore the same.
+
+**A yaw correction is not a new plan.** The known parts use the *planned* heading. A yaw correction shifts the yaw reference as before, but leaves $\mathbf x_c$ and $\mathbf u_c$ alone. A position correction is still exactly the same as moving the plan.
+
+**What it assumes.** The model's mass and inertia are right; the vehicle is near the plan, in heading too; and yaw changes slowly over a horizon (all plans here have constant yaw). One error remains by construction: $\mathbf u_c$ is *held* for a period, while the plan needs it to vary smoothly, and the QP does not know that. The linear part $\mathbf u_{\text{ref}}$ has no such error, because the QP's own model contains the hold.
+
+**Four settings.** `off`, `lift` (section 7), `exact_diag` (this section with the diagonal inertia), `exact_full` (default).
+
+**Predictions (2026-12-29, before coding).** The plant is linearised about the *exact* planned motion, and the closed loop is simulated around it (`predict_flight` in [checks/exactff08.py](checks/exactff08.py)). Where Phase 3b has measurements, the method reproduces them: figure-8 10.76 (measured 10.94) and 2.59 (2.64); circle with 2.5 s fade-in 15.41 (15.32) and 4.13 (4.08). Interior RMS in mm, with the accepted range:
+
+| Setting | Figure-8 | x / y / z | Circle, fade-in 3.0 s | x / y / z | Line |
+|---|---|---|---|---|---|
+| `off` | 10.8 (10.2 to 11.4) | 1.3 / 2.2 / 10.4 | 13.9 (13.2 to 14.7) | 2.5 / 2.4 / 13.5 | 0.056 |
+| `lift` | 2.6 (2.3 to 2.9) | 1.3 / 2.2 / 0.1 | 3.5 (3.1 to 3.9) | 2.5 / 2.4 / 0.0 | 0.032 |
+| `exact_diag` | **0.42** (0.35 to 0.50) | 0.40 / 0.11 / 0.06 | **0.23** (0.18 to 0.30) | 0.16 / 0.16 / 0.02 | 0.031 |
+| `exact_full` | **0.06** (0.03 to 0.15) | 0.00 / 0.00 / 0.06 | **0.02** (0.01 to 0.08) | 0.00 / 0.00 / 0.02 | below 0.01 |
+
+The other predictions (delay pairs, mass, constraints, simulator step) are in [phase3c_predictions.md](../experiments/phase3c_predictions.md), and all results in [phase3c_results.md](../experiments/phase3c_results.md).
+
+**Result (2026-12-29, after the flights).** Interior RMS in MuJoCo, in mm:
+
+| Setting | Figure-8: predicted | Measured | Measured x / y / z | Circle: predicted | Measured | Measured x / y / z |
+|---|---|---|---|---|---|---|
+| `off` | 10.8 | **10.94** | 1.28 / 2.21 / 10.64 | 13.9 | **13.83** | 2.65 / 2.34 / 13.37 |
+| `lift` | 2.6 | **2.64** | 1.26 / 2.32 / 0.15 | 3.5 | **3.45** | 2.47 / 2.40 / 0.18 |
+| `exact_diag` | 0.42 | **0.428** | 0.41 / 0.13 / 0.05 | 0.23 | **0.236** | 0.16 / 0.17 / 0.02 |
+| `exact_full` | 0.06 | **0.065** | 0.013 / 0.038 / 0.051 | 0.02 | **0.019** | 0.004 / 0.006 / 0.017 |
+
+All sizes are within the accepted ranges.
+
+**One statement failed: what is left is not purely vertical.** On the figure-8 there is also 0.036 mm in y on the continuous plant, where 0.002 was predicted. The reason is a term the prediction left out, not the controller. Holding $\mathbf u_c$ makes a small thrust error. The prediction let that error push straight up. In truth it pushes along the body z axis, which leans with the planned tilt, so part of it goes sideways. Two tests confirm this:
+- With the true push direction, the calculation gives 0.0125 / 0.0358 / 0.0594 mm; plant E gave 0.0130 / 0.0363 / 0.0606.
+- Letting only the *thrust* part of $\mathbf u_c$ vary smoothly inside the period reduces y and z together, by almost half. Doing the same with the torque part does not (`experiments/phase3c_residual.py`).
+
+---
+
 ## What this entry commits us to, and what is open
 
 **Committed.**
@@ -338,7 +445,7 @@ So a paired comparison is only valid between flights of the *same* controller. (
   - The MPC tracks a planned trajectory over its horizon, with full linear-flatness feedforward computed from the plan's analytic derivatives up to fifth order, including the motor-lag inversion.
   - There is no artificial steady state.
   - A correction shifts only position and yaw over the horizon and is never differentiated.
-  - **Added 2026-12-28:** the thrust lost by tilting is compensated from the plan, inside the QP (section 7). It can be switched off.
+  - **Added 2026-12-28:** the thrust lost by tilting is compensated from the plan, inside the QP (section 7). It can be switched off. **Extended 2026-12-29** to the exact rigid-body feedforward (section 8).
   - The constant set-point MPC for tracking is kept as an ablation, and baselines share the reference treatment.
 - **The oracle (F-2).**
   - Definition: regularised least squares over the trajectory window, $\lambda = 0.01$ (inverting the loop only where its gain exceeds −20 dB).

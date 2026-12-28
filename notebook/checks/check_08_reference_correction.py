@@ -1,5 +1,7 @@
 """Entry 08: the reference correction (resolves F-2 and F-7). Every number quoted in 08_reference_correction.md
 is computed here. Linear closed loop, implementation (b), trajectory-reference MPC unless stated."""
+import pathlib
+import sys
 import numpy as np
 import params as P
 from quad_sym import Report
@@ -7,6 +9,9 @@ from linmodel import NX, NU
 from mpc06 import DT, N, K, U_MIN, U_MAX, DU_MAX, TILT_MAX
 from ref08 import (Fx, Fflat, Fpos, NWS, LAMBDA, simulate, closed_loop_traj, rho, bisect, oracle, traj_step,
                    traj_ramp, traj_fig8, interior, rms_int, lift_thrust, lift_command, force_error)
+from exactff08 import SETTINGS, exact_motion, linear_motion, planned_parts, predict_flight, simulate_known
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+from src.plans import Circle, Figure8  # noqa: E402
 
 rep = Report("check_08_reference_correction")
 
@@ -238,5 +243,45 @@ print("   predicted figure-8 error [mm], forces and inertia:", {("with" if c els
 rep.check("prediction registered before the compensated flights: figure-8 RMS 10.6 -> 2.6 mm, vertical 10.5 -> 0.4 mm, horizontal 1.3 / 2.2 mm",
           abs(pred[False][0] - 10.62) < 0.02 and abs(pred[True][0] - 2.55) < 0.02 and abs(pred[True][1][2] - 0.39) < 0.01
           and np.abs(pred[True][1][:2] - [1.31, 2.15]).max() < 0.02)
+
+# ---------------------------------------------------------------- 8. the exact rigid-body feedforward (2026-12-29)
+Xe, Ue = exact_motion(f8)
+th, a = Xe[:, 6:9], f8[2][:, :3]
+ang = np.linalg.norm(th, axis=1)
+b3 = np.column_stack([np.sinc(ang / np.pi) * th[:, 1], -np.sinc(ang / np.pi) * th[:, 0], np.cos(ang)])
+T8 = P.m * P.g + Xe[:, 12:].sum(axis=1)
+rep.check("exact motion on the figure-8: thrust along body z gives exactly the planned acceleration; largest tilt 19.0 deg (small-angle 19.7)",
+          np.abs(T8[:, None] / P.m * b3 - [0, 0, P.g] - a).max() < 1e-12 and abs(np.degrees(ang.max()) - 19.0) < 0.05)
+Xc, Uc = planned_parts(f8, "exact_full")
+rep.check("the known tilt always points against the planned small-angle tilt (roll and pitch), so the tilt limit gains room",
+          (Xc[:, 6:8] * linear_motion(f8)[0][:, 6:8]).max() <= 1e-18, f"largest {np.degrees(np.abs(Xc[:, 6:8]).max()):.2f} deg")
+rng8 = np.random.default_rng(8)
+dr8 = np.zeros((f8.shape[1], 4)); dr8[200:700] = rng8.normal(size=(500, 4)) * 0.01
+worst8 = {}
+for nm, mm in (("nominal", {}), ("delay 20 ms", dict(D=0.02)), ("worst combination", dict(drag_scale=4, tau_ratio=1.5, D=0.02))):
+    resp = {s: simulate_known(f8, s, dr8, **mm) - simulate_known(f8, s, **mm) for s in SETTINGS}
+    base = simulate(f8, dr=dr8, full=True, **mm)[2] - simulate(f8, full=True, **mm)[2]
+    worst8[nm] = max(np.abs((r - base) / np.abs(base).max(axis=0)).max() for r in resp.values())
+rep.check("all four settings answer a correction identically, without mismatch, at 20 ms and at the worst combination: same loop, "
+          "so the delay limit, every loop gain and gamma-bar (entry 10) are those of the setting off", max(worst8.values()) < 1e-9, str({k: f"{v:.0e}" for k, v in worst8.items()}))
+CIRC = Circle(0.5, 3.0, 3.0)
+FIG8 = Figure8(0.28, 3.0, 1.5)
+tilts = lambda tb: (lambda A: max(np.linalg.norm(A[:, :2], axis=1).max() / P.g, np.abs(A[:, :2]).max() / P.g,
+                                  np.arctan2(np.linalg.norm(A[:, :2], axis=1), A[:, 2] + P.g).max()))(Circle(0.5, 3.0, tb).flat(np.arange(0, 20, 1e-3))[:, 2, :3])
+rep.check("circle fade-in: 3.0 s is the shortest quarter second with planned tilt <= 17 deg in all three measures (2.75 s: 17.8, 3.0 s: 16.3)",
+          np.degrees(tilts(2.75)) > 17 >= np.degrees(tilts(3.0)) and abs(np.degrees(tilts(3.0)) - 16.26) < 0.01)
+e8 = {}
+for nm, pl in (("figure8", FIG8), ("circle", CIRC)):
+    at = lambda t, pl=pl: np.moveaxis(pl.flat(t), 1, 0)
+    for s in SETTINGS:
+        e8[nm, s] = np.sqrt((predict_flight(at, 9.0, s)[150:-100]**2).sum(1).mean()) * 1e3
+print("   predicted interior RMS [mm]:", {f"{k[0]} {k[1]}": round(float(v), 3) for k, v in e8.items()})
+rep.check("registered predictions: figure-8 10.8 / 2.6 / 0.42 / 0.06 mm, circle 13.9 / 3.5 / 0.23 / 0.02 mm (off, lift, exact_diag, exact_full)",
+          np.abs(np.array(list(e8.values())) - [10.758, 2.590, 0.418, 0.060, 13.942, 3.497, 0.233, 0.020]).max() < 1e-3)
+
+tilted = predict_flight(lambda t: np.moveaxis(FIG8.flat(t), 1, 0), 9.0, "exact_full", tilted_push=True)[150:-100] * 1e3
+rep.check("after the flights: with a thrust error pushing along the tilted body axis the remainder is 0.0125 / 0.0358 / 0.0594 mm "
+          "(plant E: 0.0130 / 0.0363 / 0.0606); the registered calculation had it vertical only",
+          np.abs(np.sqrt((tilted**2).mean(0)) - [0.0125, 0.0358, 0.0594]).max() < 1e-4)
 
 raise SystemExit(rep.finish())

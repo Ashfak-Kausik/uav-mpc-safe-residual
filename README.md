@@ -2,7 +2,7 @@
 
 **Safe Adaptive Dynamic Programming for Supervising Residual-Augmented Quadrotor MPC**
 
-> **Status:** Phase 1 of 8 complete: first-principles dynamics (notebook 00 to 04), audited and corrected ([`notebook/99_audit.md`](notebook/99_audit.md)), with design decisions logged in [`notebook/decisions.md`](notebook/decisions.md). In progress: the theory entries (05 to 10 of 05 to 15 are written), Phase 2 (the MuJoCo plant is built and verified; RotorPy is next) and Phase 3 (the nominal MPC is built and flies hover, step, line, circle and figure-eight in MuJoCo; 2.6 mm RMS on the figure-eight). No network or supervisor code exists yet. See [Roadmap](#8-roadmap-and-status).
+> **Status:** Phase 1 of 8 complete: first-principles dynamics (notebook 00 to 04), audited and corrected ([`notebook/99_audit.md`](notebook/99_audit.md)), with design decisions logged in [`notebook/decisions.md`](notebook/decisions.md). In progress: the theory entries (05 to 10 of 05 to 15 are written), Phase 2 (the MuJoCo plant is built and verified; RotorPy is next) and Phase 3 (the nominal MPC is built, flies hover, step, line, circle and figure-eight in MuJoCo with 0.065 mm RMS on the figure-eight, and is frozen since 2026-12-29). No network or supervisor code exists yet. See [Roadmap](#8-roadmap-and-status).
 
 A learned residual model can make a quadrotor model predictive controller (MPC) better, leave it unchanged, or make it worse. This project asks **how much of a learned correction the controller should use at each moment**, and whether that decision can itself be learned with a guarantee that it does not degrade the nominal design.
 
@@ -159,7 +159,7 @@ These are targets, not established results.
 
 All baselines get an equal tuning budget.
 
-**Metrics.** RMS and peak tracking error, fraction of time in actuator saturation, number of constraint violations, per-step supervisor computation time on a CPU, and AUC of the analytic bounds versus ensemble variance for classifying helpful and harmful corrections. Results are reported over at least ten seeds with confidence intervals. The tracking error at zero injected mismatch, caused by discretization and the deliberate model simplifications alone, is measured first as a noise floor, and no effect below it is claimed.
+**Metrics.** RMS and peak tracking error, fraction of time in actuator saturation, number of constraint violations, per-step supervisor computation time on a CPU, and AUC of the analytic bounds versus ensemble variance for classifying helpful and harmful corrections. Results are reported over at least ten seeds with confidence intervals. The tracking error at zero injected mismatch, caused by discretization and the deliberate model simplifications alone, is measured first as a noise floor, and an effect is claimed only if it is clearly larger than both that floor and the simulator error. For the frozen nominal controller the floor is 0.065 mm on the figure-eight and 0.019 mm on the circle; the simulator error is 0.019 and 0.007 mm.
 
 **Generalization and ablations.** Unseen mismatch magnitudes and combinations, and one mismatch type held out in rotation. Ablations remove each hard bound and each trust-state component in turn.
 
@@ -212,7 +212,7 @@ Each phase has an understanding gate (the reasoning can be explained in plain la
 | 1 | Quadrotor dynamics from first principles: frames, 13-state model with motor lag, mixer, constraint polytope, hover equilibrium, linearization; audit | | **Done** (notebook 00 to 04, 99) |
 | 1b | Theory before code: discretization (05), nominal MPC (06), perturbation models (07), reference shaping (08), realizability ratio (09), loop-gain bound (10), barrier bound (11), soft-layer problem (12), safe policy improvement (13), theorems (14), baselines and evaluation protocol (15) | | **In progress** (05 to 10 written; 11 to 15 to do) |
 | 2 | Simulator interface for the Crazyflie 2.1+ (MuJoCo with rotor-level actuation, RotorPy); command and response validation against the derived equations | | **In progress** (reference plant and MuJoCo interface done and verified; RotorPy to do) |
-| 3 | Trajectory-tracking MPC, built term by term; validation on hover, line, circle, figure-eight | | **Flown in MuJoCo** ([results](experiments/phase3b_results.md)); on-board solve time not measured |
+| 3 | Trajectory-tracking MPC, built term by term; validation on hover, line, circle, figure-eight | | **Flown in MuJoCo; controller frozen** ([results](experiments/phase3c_results.md), [decision](notebook/decisions.md)); on-board solve time not measured |
 | 4 | Mismatch characterization; reference-level injection of an oracle correction | RQ1 | Planned |
 | 5 | Residual ensemble with uncertainty; reference-shift mapping; trajectory-level holdouts | | Planned |
 | 6 | Hard layer: realizability ratio, closed-loop gain and small-gain bound, barrier bound; regime map; Target Result 1 | RQ2 | Planned |
@@ -238,7 +238,8 @@ uav-mpc-safe-residual/
 ├── src/                        reference plant (plant, mixer, rotation, params), MuJoCo interface (sim_mujoco), plans,
 │                               nominal MPC (linear_model, nominal_mpc), closed-loop runner and loop analysis
 ├── tests/                      standing tests of both plants, the plans, the MPC and the closed loop
-├── experiments/                Phase 3 flights with predictions and results; view_sim.py: open-loop command responses
+├── experiments/                Phase 3, 3b and 3c: predictions, flight scripts and results (phase3c_results.md is current);
+│                               view_flight.py: watch the controller fly; view_sim.py: open-loop command responses
 ├── third_party/                unmodified Menagerie Crazyflie model (MIT), with its source commit
 └── notebook/
     ├── 00_state_and_frames.md
@@ -268,7 +269,8 @@ PYTHONPATH= .venv313/bin/pip install -r requirements.txt      # Windows: .venv31
 
 PYTHONPATH= .venv313/bin/python -m pytest -v                                  # plant, simulator and MPC tests
 (cd notebook/checks && PYTHONPATH= ../../.venv313/bin/python run_all.py)      # derivation checks
-PYTHONPATH= LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6 .venv313/bin/python experiments/view_sim.py   # viewer
+PYTHONPATH= LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6 .venv313/bin/python experiments/view_flight.py   # watch the flights
+PYTHONPATH= LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6 .venv313/bin/python experiments/view_sim.py   # open-loop responses
 ```
 
 - `PYTHONPATH=` is needed only where a sourced ROS setup puts Python 3.10 packages on the path; pytest then fails at start-up.

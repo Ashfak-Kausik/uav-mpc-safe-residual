@@ -234,6 +234,37 @@ Entry 08, section 7, adds a known part $\mathbf U_c$ to the command, computed fr
 
 ---
 
+## 8. The exact feedforward (2026-12-29): now the tilt rows move too
+
+Entry 08, section 8, takes a known planned part out of the *state* as well as out of the command. The rows are still $\mathbf G\mathbf V \le \mathbf h_c$ with the same $\mathbf G$. The bounds are:
+
+- **box and rate:** as in section 7, but $\mathbf U_c$ now differs from rotor to rotor and can be slightly negative;
+- **tilt:** $\theta_{\max} - \theta_{c,k}$ above and $\theta_{\max} + \theta_{c,k}$ below, for roll and pitch at each step $k$ (each still minus the free response);
+- **altitude:** unchanged.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\theta_{c,k}$ | Exact planned roll or pitch minus the small-angle one, at horizon step $k$ | rad |
+| $\theta_{\max}$ | Tilt limit | rad |
+| $\mathbf U_c$, $\mathbf V$, $\mathbf h_c$ | As in section 7 | N, N, mixed |
+
+The exact tilt is smaller than the small-angle one, so $\theta_{c,k}$ points against the planned tilt. The side towards which the plan leans gains room, and the other side loses the same amount.
+
+**Target Result 1 is unchanged.** Its three facts still hold: same positive definite Hessian; affine law in the window; bounds that do not depend on β, because $\mathbf x_c$ and $\mathbf U_c$ come from the plan and never from the correction. (Rechecked in 894 cases on two figure-8s: up to $r_H$ the constrained QP follows the affine law to $10^{-9}$ with zero slacks. The room in every row is that of the real command and the real tilt.)
+
+**Effect on $r_H$, against setting `off`:**
+
+| Request | Limiting rows | Mean $r_H$: off / lift / exact | Change with the exact feedforward |
+|---|---|---|---|
+| Figure-8, 3.0 s: 0.16 m up | rate | 0.718 / 0.718 / 0.718 | −0.003 to +0.003 |
+| Figure-8, 3.0 s: 0.05 m ahead or behind | none | 1 / 1 / 1 | 0 |
+| Figure-8, 2.8 s: 0.15 m ahead | rate | 0.748 / 0.746 / 0.746 | −0.004 to +0.001 |
+| Figure-8, 2.8 s: 0.15 m behind | rate, tilt in 23 of 149 | 0.724 / 0.722 / **0.731** | −0.005 to **+0.078** |
+
+Where the rate limits, the change is negligible, because the known command changes slowly (at most 0.0004 N per period, of 0.0268 N allowed). Where the tilt limits, $r_H$ *rises*: the small-angle tilt had overstated the real tilt, by up to 0.84° there, so the old bound was too strict.
+
+---
+
 ## What this entry commits us to, and what is open
 
 **Committed.**

@@ -201,4 +201,65 @@ rep.check("effect on r_H on the figure-8: at most 0.003 either way, mean unchang
           all(np.abs(v[:, 1] - v[:, 0]).max() < 0.0031 and abs(np.mean(v[:, 1] - v[:, 0])) < 2e-4 for v in R.values()) and limiting == {"rate"}
           and abs(R["up 0.16 m"][:, 1].mean() - 0.718) < 1e-3, f"limiting rows: {limiting}")
 
+# ---------------------------------------------------------------- the exact feedforward (entry 08, section 8): the tilt rows move too
+from exactff08 import planned_parts  # noqa: E402
+for period, label, lead in ((3.0, "figure-8, 3.0 s", 0.05), (2.8, "figure-8, 2.8 s", 0.15)):
+    pl = traj_fig8(T_s=6.0, period=period); pl[0, :, 2] += 1.0
+    T = pl.shape[1]
+    parts = {s: planned_parts(pl, s) for s in ("lift", "exact_full")}
+    x = np.zeros(NX); x[2] = 1.0; fhat = np.zeros(NU); hist = [np.zeros(NU)] * (d + 3)
+    R, rows, inside, moved_ok, n_in, n_act = {}, {}, True, True, 0, 0
+    for k in range(T - 1):
+        v_prev = hist[0]
+        xh = Ad @ np.r_[x[:12], fhat] + Bd @ v_prev
+        Fw = full_window(pl, np.zeros((T, 4)), k + 1)
+        ku, kx = np.clip(np.arange(k + 1, k + 1 + N), 0, T - 1), np.clip(np.arange(k + 2, k + 2 + N), 0, T - 1)
+        V = affine_U(xh, Fw)
+        if k > 150 and k % 3 == 0:
+            vel = pl[1, k + 1, :2]; ahead = lead * vel / max(np.linalg.norm(vel), 1e-9)
+            for name, vec in (("up 0.16 m", [0, 0, 0.16, 0]), ("ahead", [*ahead, 0, 0]), ("behind", [*-ahead, 0, 0])):
+                dR = np.tile(vec, NWS); dU = DU_DR @ dR
+                dF = np.zeros_like(Fw); dF[POS_COLS] = dR
+                for s in ("off", "lift", "exact_full"):
+                    Uc, Tc, u_prev = 0.0, 0.0, v_prev
+                    if s != "off":
+                        Xc_, Uc_ = parts[s]
+                        Uc, Tc, u_prev = Uc_[ku].reshape(-1), Xc_[kx][:, 6:8].reshape(-1), v_prev + Uc_[k]
+                    h = h_vec(xh, u_prev, Uc, Tc)
+                    if (h - G @ V).min() < 1e-9:
+                        n_act += 1; R.setdefault((name, s), []).append(np.nan); continue        # Result 1 needs no active row
+                    r, row = ratio_test(V, dU, xh, u_prev, Uc, Tc)
+                    R.setdefault((name, s), []).append(r)
+                    if row is not None:
+                        rows.setdefault((name, s), []).append(ROW_KIND[row][:-1] if row < 400 else "alt")
+                    if s == "exact_full":
+                        # the room in every row is that of the real command and the real tilt
+                        real = h_vec(xh, u_prev) - G @ (V + Uc)
+                        real[4 * nU:4 * nU + 40] = h_vec(xh, 0 * u_prev)[4 * nU:4 * nU + 40] - G_tilt @ V - Tc
+                        real[4 * nU + 40:4 * nU + 80] = h_vec(xh, 0 * u_prev)[4 * nU + 40:4 * nU + 80] + G_tilt @ V + Tc
+                        real[4 * nU + 80:] = h[4 * nU + 80:] + G_alt @ V
+                        moved_ok &= np.abs(h - G @ V - real).max() < 1e-13
+                        z2, _ = qp.solve(xh, u_prev, Fw + 0.999 * r * dF, Uc, Tc)
+                        inside &= np.abs(z2[:nU] - affine_U(xh, Fw + 0.999 * r * dF)).max() < 1e-9 and np.abs(z2[nU:]).max() < 1e-9
+                        n_in += 1
+        x, fhat, hist = lin_step(x, fhat, hist, V[:NU], Phi, G0, G1, d, c)
+    print(f"   {label}: evaluations with a row already active: {n_act}")
+    for name in ("up 0.16 m", "ahead", "behind"):
+        base = np.array(R[name, "off"])
+        for s in ("off", "lift", "exact_full"):
+            v = np.array(R[name, s]); kinds = rows.get((name, s), [])
+            print(f"      {name:14s} {s:10s} mean r_H {np.nanmean(v):.4f}; change against off {np.nanmin(v - base):+.4f} to {np.nanmax(v - base):+.4f}; "
+                  f"below 1 in {np.mean(v < 1)*100:.0f} %; limiting rows { {q: kinds.count(q) for q in sorted(set(kinds))} }")
+    Xc_, Uc_ = parts["exact_full"]
+    print(f"      largest known command {np.abs(Uc_).max():.5f} N (max {Uc_.max():.5f}, min {Uc_.min():.5f}), largest known tilt {np.degrees(np.abs(Xc_[:, 6:8]).max()):.3f} deg, "
+          f"largest change per period {np.abs(np.diff(Uc_, axis=0)).max():.5f} N of {DU_MAX:.4f}")
+    rep.check(f"{label}: exact feedforward: Result 1 holds: up to r_H the QP follows the same affine law with zero slacks (to 1e-9)", inside and n_in > 300, f"{n_in} cases")
+    rep.check(f"{label}: exact feedforward: the room in every row is that of the real command and the real tilt", moved_ok)
+    change = {s: np.array(R["behind", s]) - np.array(R["behind", "off"]) for s in ("lift", "exact_full")}
+    tilt_n = [rows.get(("behind", s), []).count("tilt") for s in ("off", "exact_full")]
+    rep.check(f"{label}: r_H changes by less than 0.005 where the rate limits; where the tilt limits it rises, by up to 0.078 (2.8 s plan only)",
+              max(np.abs(np.array(R[n_, "exact_full"]) - np.array(R[n_, "off"])).max() for n_ in ("up 0.16 m", "ahead")) < 0.005
+              and ((tilt_n == [0, 0] and not change["exact_full"].any()) if period == 3.0 else
+                   (tilt_n == [23, 20] and abs(change["exact_full"].max() - 0.0777) < 1e-3 and change["exact_full"].min() > -0.005)), f"tilt rows {tilt_n}")
+
 raise SystemExit(rep.finish())

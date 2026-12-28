@@ -24,7 +24,7 @@ def run(job):
     plan, duration = flight_from(CONFIG, "figure8")
     x0 = start_state(plan)
     sim = MujocoSim(x0, 1e-3) if plant == "F" else ModelPlant(x0, "D", P.I_full) if plant == "E" else ModelPlant(x0, plant)
-    mpc = NominalMPC(design_from(CONFIG, lift_compensation=lift))
+    mpc = NominalMPC(design_from(CONFIG, feedforward="lift" if lift else "off"))
     v_buf = DelayBuffer(delay_v, 1e-3, np.full(4, P.f_hover))
     c_buf = DelayBuffer(delay_c, 1e-3, np.zeros(4))
     flying_v, flying_c, error = np.full(4, P.f_hover), np.zeros(4), []

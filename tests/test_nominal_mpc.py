@@ -9,22 +9,24 @@ import numpy as np
 import pytest
 
 from src import params as P
-from src.linear_model import I_DIAG, NX, lift_compensation
+from src.linear_model import (FEEDFORWARD, I_DIAG, NX, exact_motion, flatness_maps, lift_compensation,
+                              planned_parts)
 from src.loop_analysis import delay_margin, feedback_gain, growth_rate, spectral_radius, closed_loop_matrix
 from src.nominal_mpc import MpcDesign, NominalMPC, heading_split, to_heading_frame
 from src.plans import Figure8, Hover
-from src.plant import QUAT, hover_state
+from src.plant import QUAT, hover_state, plant_rate
 from src.rotation import quat_mul, rotation_matrix
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "notebook" / "checks"))
+import exactff08  # noqa: E402
 import mpc06  # noqa: E402
 import plant07  # noqa: E402
 import realiz09  # noqa: E402
 import ref08  # noqa: E402
 
 SEED = 20261228
-MPC = NominalMPC(MpcDesign(lift_compensation=False))          # the controller of entry 08, section 2
-LIFT = NominalMPC()                                            # with lift compensation (entry 08, section 7)
+BY_SETTING = {setting: NominalMPC(MpcDesign(feedforward=setting)) for setting in FEEDFORWARD}
+MPC = BY_SETTING["off"]                                        # the controller of entry 08, section 2
 STATE_SCALE = np.r_[[0.5] * 3, [1.0] * 3, [0.3] * 3, [3.0] * 3, [0.02] * 4]
 
 
@@ -50,7 +52,7 @@ def test_design_constants_are_the_notebooks():
     assert abs(d.du_max - mpc06.DU_MAX) < 1e-17 and (MPC.u_min, MPC.u_max) == (mpc06.U_MIN, mpc06.U_MAX)
     assert np.allclose(MPC.Q, mpc06.Q, rtol=1e-15) and np.allclose(MPC.R, mpc06.R, rtol=1e-15)
     assert np.abs(feedback_gain(MPC) - mpc06.K).max() < 1e-11
-    assert d.lift_compensation is False and MpcDesign().lift_compensation is True
+    assert d.feedforward == "off" and MpcDesign().feedforward == "exact_full"
 
 
 def test_unconstrained_first_command_matches_ref08():
@@ -128,21 +130,72 @@ def test_kkt_and_limits(dt, horizon):
         s = rng.choice([0.05, 0.3, 1.0, 3.0])
         x0, u_prev = rng.normal(size=NX) * STATE_SCALE * s, rng.uniform(mpc.u_min, mpc.u_max, 4)
         window = plan.flat(mpc.window_times(rng.uniform(0, 6)))
-        u_c = rng.choice([0, 1, 5]) * lift_compensation(window)[1][:horizon]      # none, as planned, and far too large
-        sol = mpc.solve(x0, u_prev, window, u_c)
+        size = rng.choice([0, 1, 5])                                      # known parts: none, as planned, far too large
+        known = [size * part for part in planned_parts(window, "exact_full")]
+        sol = mpc.solve(x0, u_prev, window, known)
         assert sol.status == 1
-        worst = np.maximum(worst, mpc.kkt_residuals(sol, x0, u_prev, window, u_c))
+        worst = np.maximum(worst, mpc.kkt_residuals(sol, x0, u_prev, window, known))
         assert sol.U.min() > mpc.u_min - 1e-9 and sol.U.max() < mpc.u_max + 1e-9
         assert np.abs(np.diff(np.vstack([u_prev, sol.U]), axis=0)).max() < mpc.design.du_max + 1e-9
     print("primal, stationarity, complementarity, wrong-side multiplier:", worst)
     assert worst[0] < 1e-8 and worst[1] < 1e-8 and worst[2] < 1e-7 and worst[3] == 0
 
 
-# --- lift compensation (entry 08, section 7) ----------------------------------------------------------------------
+# --- the feedforward settings (entry 08, sections 7 and 8) ----------------------------------------------------------
+
+def turning_plan(t, orders=6):
+    """A plan that also climbs and yaws, for checks beyond the constant-yaw flights: sinusoids, exact derivatives."""
+    A, w, phase = np.array([0.4, 0.3, 0.1, 0.7]), np.array([2.1, 3.0, 1.7, 1.3]), np.array([0.0, 0.4, 1.0, 0.2])
+    t = np.atleast_1d(t)[:, None]
+    return np.stack([A * w**o * np.sin(w * t + phase + o * np.pi / 2) for o in range(orders)], axis=1)
+
+
+def exact_state(flat):
+    """17-state of the committed plant on the exact planned motion."""
+    tilt, w, f, _ = exact_motion(flat)
+    angle = np.linalg.norm(tilt)
+    q_tilt = np.r_[np.cos(angle / 2), np.sin(angle / 2) * np.r_[tilt, 0] / angle]
+    return np.r_[flat[0, :3], flat[1, :3], quat_mul(yaw_quat(flat[0, 3]), q_tilt), w, P.f_hover + f]
+
+
+def test_exact_motion_is_a_motion_of_the_plant():
+    """The nonlinear plant of src/plant.py, put on the exact planned state with the exact command, moves along the plan:
+    its rate of change equals the derivative of the planned state, thrust direction, body rate, torque and lag included."""
+    s = 1e-4
+    for plan in (Figure8(0.28, 3.0, 1.5).flat, turning_plan):
+        for t in (0.4, 1.1, 2.3, 4.7):
+            x = {k: exact_state(plan(t + k * s)[0]) for k in (-2, -1, 0, 1, 2)}
+            slope = (8 * (x[1] - x[-1]) - (x[2] - x[-2])) / (12 * s)
+            rate = plant_rate(x[0], P.f_hover + exact_motion(plan(t)[0])[3])
+            scale = np.r_[[1.0] * 6, [1.0] * 4, [10.0] * 3, [0.1] * 4]
+            assert np.abs((rate - slope) / scale).max() < 1e-8
+            assert abs(heading_split(x[0][QUAT])[0] - plan(t)[0, 0, 3]) < 1e-12
+
+
+def test_planned_parts():
+    """Equal to the notebook's independent version; zero in hover, and in position, velocity and yaw; the same at every
+    heading; the exact ones reduce to the linear motion for a gentle plan (the difference is of second order)."""
+    plan, t = Figure8(0.28, 3.0, 1.5), np.linspace(0, 6, 301)
+    flat = plan.flat(t)
+    for setting in FEEDFORWARD:
+        x_c, u_c = planned_parts(flat, setting)
+        x_n, u_n = exactff08.planned_parts(np.moveaxis(flat, 1, 0), setting)
+        assert np.abs(x_c - x_n).max() < 1e-11 and np.abs(u_c - u_n).max() < 1e-11
+        assert not x_c[:, :6].any() and not x_c[:, 8].any()
+        assert not any(np.any(v) for v in planned_parts(Hover().flat(0.0), setting))
+        turned = to_heading_frame(flat, -0.8); turned[:, 0, 3] += 0.8
+        assert all(np.abs(a - b).max() < 1e-15 for a, b in zip(planned_parts(turned, setting), (x_c, u_c)))
+    assert np.abs(planned_parts(turning_plan(t), "exact_full")[1]
+                  - exactff08.exact_motion(np.moveaxis(turning_plan(t), 1, 0))[1]
+                  + np.array([to_heading_frame(f, f[0, 3]).reshape(-1) for f in turning_plan(t)]) @ flatness_maps()[1].T).max() < 1e-9
+    size = lambda s: np.abs(planned_parts(s * flat, "exact_diag")[1]).max()
+    assert 3.5 < size(0.02) / size(0.01) < 4.5
+    with pytest.raises(ValueError):
+        planned_parts(flat, "exact")
+
 
 def test_lift_formula():
-    """dT = m(|a + g e3| - a_z - g): zero without horizontal acceleration, never negative; the rate is its derivative;
-    equal to the notebook's; independent of the heading."""
+    """dT = m(|a + g e3| - a_z - g): zero without horizontal acceleration, never negative; the rate is its derivative."""
     plan, t = Figure8(0.28, 3.0, 1.5), np.linspace(0, 6, 601)
     f_c, u_c = lift_compensation(plan.flat(t))
     rate = (u_c - f_c) / P.tau_m
@@ -152,41 +205,41 @@ def test_lift_formula():
     flat = np.zeros((6, 4)); flat[2, :3] = a
     assert abs(4 * lift_compensation(flat)[0] - P.m * (np.linalg.norm(a + [0, 0, P.g]) - a[2] - P.g)) < 1e-16
     flat[2, :2] = 0
-    assert lift_compensation(flat) == (0.0, 0.0) and lift_compensation(Hover().flat(0.0))[1][0] == 0.0
-    D = ref08.traj_fig8()
-    assert np.abs(lift_compensation(np.moveaxis(D, 1, 0))[1] - ref08.lift_command(D)[:, 0]).max() < 1e-16
-    assert np.abs(lift_compensation(to_heading_frame(plan.flat(t), 0.8))[1] - u_c).max() < 1e-16
+    assert lift_compensation(flat) == (0.0, 0.0)
+    exact = planned_parts(plan.flat(t), "exact_full")[0][:, 12:]
+    assert np.abs(exact.sum(axis=1) - 4 * f_c).max() < 1e-15              # the total thrust of the exact feedforward
 
 
-def test_lift_matches_the_notebook_qp():
-    qp, active = realiz09.TrajQP(), 0
+@pytest.mark.parametrize("setting", FEEDFORWARD[1:])
+def test_feedforward_matches_the_notebook_qp(setting):
+    """Box, rate and tilt limits rewritten in the same way, and the limits hold for the real command."""
+    qp, mpc, active, tilt_rows = realiz09.TrajQP(), BY_SETTING[setting], 0, 0
     for x0, u_prev, window in cases(100, [0.05, 0.3, 1.0]):
-        u_c = lift_compensation(window.reshape(21, 6, 4))[1][:20]
-        z, flag = qp.solve(x0, u_prev, window, np.repeat(u_c, 4))
-        sol = LIFT.solve(x0, u_prev, window, u_c)
-        assert flag == sol.status == 1 and np.abs(z[:80] + np.repeat(u_c, 4) - sol.U.reshape(-1)).max() < 1e-12
-        active += any(sol.active.values())
-    assert active > 50
+        known = [3 * part for part in planned_parts(window.reshape(21, 6, 4), setting)]     # exaggerated
+        z, flag = qp.solve(x0, u_prev, window, known[1][:20].reshape(-1), known[0][1:, 6:8].reshape(-1))
+        sol = mpc.solve(x0, u_prev, window, known)
+        assert flag == sol.status == 1 and np.abs(z[:80] + known[1][:20].reshape(-1) - sol.U.reshape(-1)).max() < 1e-12
+        real_tilt = (mpc.tilt_x @ x0 + mpc.A[mpc.nU:mpc.nU + 40, :80] @ (sol.U - known[1][:20]).reshape(-1)
+                     + known[0][1:, 6:8].reshape(-1))
+        assert np.abs(real_tilt).max() < mpc.design.tilt_max + sol.slacks[0] + 1e-8
+        active, tilt_rows = active + any(sol.active.values()), tilt_rows + (sol.active["tilt"] > 0)
+    assert active > 50 and tilt_rows > 10
 
 
-def test_lift_leaves_the_feedback_unchanged():
-    """The response of the command to a change of the state is that of the uncompensated MPC, and so is the delay limit."""
-    assert np.array_equal(feedback_gain(LIFT), feedback_gain(MPC))
-    assert np.array_equal(closed_loop_matrix(LIFT, 0.013), closed_loop_matrix(MPC, 0.013))
-    assert delay_margin(LIFT) == delay_margin(MPC)
+@pytest.mark.parametrize("setting", FEEDFORWARD[1:])
+def test_feedforward_leaves_the_feedback_unchanged(setting):
+    """The response of the command to a change of the state is that of setting "off", and so is the delay limit."""
+    other = BY_SETTING[setting]
+    assert np.array_equal(feedback_gain(other), feedback_gain(MPC))
+    assert np.array_equal(closed_loop_matrix(other, 0.013), closed_loop_matrix(MPC, 0.013))
+    assert delay_margin(other) == delay_margin(MPC)
     plan, rng = Figure8(0.28, 3.0, 1.5), np.random.default_rng(SEED)
-    nominal = hover_state(plan.flat(2.0)[0, 0, :3])
-    flat = plan.flat(2.0)[0]
-    nominal[3:6] = flat[1, :3]
-    tilt = np.array([-flat[2, 1], flat[2, 0], 0.0]) / P.g               # on the plan, so that no constraint is active
-    angle = np.linalg.norm(tilt)
-    nominal[QUAT] = np.r_[np.cos(angle / 2), np.sin(angle / 2) * tilt / angle]
-    nominal[10:12] = np.array([-flat[3, 1], flat[3, 0]]) / P.g
+    nominal = exact_state(plan.flat(2.0)[0])                              # on the plan, so that no constraint is active
     for _ in range(20):
         moved = nominal.copy()
         moved[:6] += rng.normal(size=6) * 2e-3; moved[10:13] += rng.normal(size=3) * 1e-2
         change = []
-        for mpc in (MPC, LIFT):
+        for mpc in (MPC, other):
             pair = []
             for x in (nominal, moved):
                 mpc.reset()
@@ -195,19 +248,22 @@ def test_lift_leaves_the_feedback_unchanged():
                 pair.append(command)
             change.append(pair[1] - pair[0])
         assert np.abs(change[0] - change[1]).max() < 1e-13 and np.abs(change[0]).max() > 1e-5
-    MPC.reset(); LIFT.reset()
+    MPC.reset(); other.reset()
 
 
-def test_lift_ignores_the_correction():
-    """The compensation comes from the plan before the correction is added."""
+@pytest.mark.parametrize("setting", FEEDFORWARD[1:])
+def test_feedforward_ignores_the_correction(setting):
+    """The known parts come from the plan before the correction is added, and not from the measured state."""
     plan, x, seen = Figure8(0.28, 3.0, 1.5), hover_state((0.0, 0.0, 1.0)), []
-    mpc = NominalMPC()
+    mpc = NominalMPC(MpcDesign(feedforward=setting))
     solve = mpc.solve
-    mpc.solve = lambda x0, u, w, u_c: seen.append(np.array(u_c)) or solve(x0, u, w, u_c)
+    mpc.solve = lambda x0, u, w, known: seen.append(np.hstack(known)) or solve(x0, u, w, known)
     for correction in (None, np.array([0.02, -0.01, 0.03, 0.1]), np.random.default_rng(SEED).normal(size=(21, 4)) * 0.01):
         mpc.reset()
         mpc.control(x, 1.0, plan, correction)
-    assert np.array_equal(seen[0], seen[1]) and np.array_equal(seen[0], seen[2]) and seen[0].max() > 1e-3
+    mpc.reset()
+    mpc.control(exact_state(plan.flat(1.3)[0]), 1.0, plan)                # another state: tilted, moving, elsewhere
+    assert all(np.array_equal(seen[0], other) for other in seen[1:]) and seen[0].max() > 1e-3
 
 
 # --- frames and the correction ------------------------------------------------------------------------------------
@@ -239,15 +295,17 @@ def test_same_command_at_every_heading():
     MPC.reset()
 
 
-def test_correction_only_shifts_position_and_yaw():
-    """A zero correction gives bit-identical commands. A shift equals moving the plan's position, and even a rough
-    per-sample correction changes no derivative entry of the window (entry 08, section 2)."""
+@pytest.mark.parametrize("setting", FEEDFORWARD)
+def test_correction_only_shifts_position_and_yaw(setting):
+    """A zero correction gives bit-identical commands. A position shift equals moving the plan, and even a rough
+    per-sample correction changes no derivative entry of the window (entry 08, section 2). A yaw shift equals a plan
+    with another yaw only without feedforward: the known parts keep the PLANNED heading (entry 08, section 8)."""
     plan, seen = Figure8(0.28, 3.0, 1.5), []
-    mpc = NominalMPC()
+    mpc = NominalMPC(MpcDesign(feedforward=setting))
     solve = mpc.solve
-    mpc.solve = lambda x0, u, w, u_c: seen.append(np.array(w)) or solve(x0, u, w, u_c)
+    mpc.solve = lambda x0, u, w, known: seen.append(np.array(w)) or solve(x0, u, w, known)
     x = hover_state((0.0, 0.0, 1.0))
-    shift = np.array([0.02, -0.01, 0.03, 0.1])
+    shift = np.array([0.02, -0.01, 0.03, 0.1 if setting == "off" else 0.0])
     rough = np.random.default_rng(SEED).normal(size=(21, 4)) * 0.01
 
     def command(correction, p=plan):

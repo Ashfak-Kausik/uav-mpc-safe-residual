@@ -41,7 +41,7 @@ def run(job):
     else:
         sim = MujocoSim(x0, 5e-4 if plant == "F/2" else 1e-3)
     delay = {"F+10ms": 0.010, "F+20ms": 0.020}.get(plant, 0.0)
-    log = fly(NominalMPC(design_from(CONFIG, lift_compensation=lift)), sim, plan, duration, delay=delay)
+    log = fly(NominalMPC(design_from(CONFIG, feedforward="lift" if lift else "off")), sim, plan, duration, delay=delay)
     return job, log
 
 
