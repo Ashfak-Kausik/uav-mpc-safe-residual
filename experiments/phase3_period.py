@@ -9,6 +9,7 @@ import numpy as np
 
 from phase3_common import CONFIG, P, design_from, flight_from, fly, hover_with_delay, measured_rate, start_state
 from src.closed_loop import score
+from src.linear_model import I_DIAG
 from src.loop_analysis import delay_margin, growth_rate
 from src.nominal_mpc import NominalMPC
 from src.sim_mujoco import MujocoSim
@@ -51,7 +52,7 @@ def main():
                   f"mean z {inner['mean_axis'][2] * 1e3:8.4f} mm, active in {whole['active_periods']}/{whole['periods']}")
         measured = [rates[dt, d] for d in DELAYS]
         simulated = [growth_rate(mpc, d / 1000, I=P.I_full, sim_h=CONFIG["sim"]["h"]) for d in DELAYS]
-        print(f"   delay margin [ms]: linear, diagonal inertia {delay_margin(mpc) * 1e3:.2f}; full inertia "
+        print(f"   delay margin [ms]: linear, diagonal inertia {delay_margin(mpc, I=I_DIAG) * 1e3:.2f}; full inertia "
               f"{delay_margin(mpc, I=P.I_full) * 1e3:.2f}; simulator steps {crossing(DELAYS, simulated):.2f}; "
               f"MuJoCo {crossing(DELAYS, measured):.2f}")
         print("   rates 1/s, MuJoCo (linear): " + "  ".join(f"{d}: {m:+.3f} ({s:+.3f})"

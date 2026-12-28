@@ -3,6 +3,7 @@
 Two implementations are analysed (amendment of 2026-11-12):
   a = apply-on-solve (zero modelled computation delay; jitter up to the solve time is unmodelled)
   b = fixed one-step computation delay, modelled by predicting x_{k+1} with the command in flight (chosen)
+Since 2026-12-28 the PLANT has the full inertia matrix; the MPC's model stays diagonal (section 12).
 """
 import numpy as np
 from scipy.linalg import expm
@@ -12,6 +13,7 @@ from linmodel import continuous, zoh, NX, NU, NY, MIX, C, G, f_hover
 from mpc06 import (DT, N, Q, R, HEADROOM, U_MIN, U_MAX, DU_MAX, TILT_MAX, Ad, Bd, Pm, K, T_OFF, Kx, Kr, A_LAG, IMPL,
                    CondensedQP, solve_daqp, kkt_residuals, OSQPSolver, closed_loop, spectral_radius,
                    channel_margins, cliff)
+from inertia_old_new import locus_margin
 
 rep = Report("check_06_nominal_mpc")
 D = P.derived()
@@ -69,7 +71,7 @@ def offset_and_lag(impl):
     out = []
     for ratio in (1.1, 1.2):
         mp = P.m * ratio
-        A, B = continuous()
+        A, B = continuous(I=P.I_full)
         A[5, 12:16] = 1 / mp
         Mx = np.zeros((21, 21)); Mx[:16, :16] = A; Mx[5, 16] = P.g * (P.m / mp - 1); Mx[:16, 17:21] = B
         Ex = expm(Mx * DT)
@@ -77,7 +79,7 @@ def offset_and_lag(impl):
         rhs = np.zeros(A0.shape[0]); rhs[:16] = Ex[:16, 16]
         out.append(np.linalg.solve(np.eye(A0.shape[0]) - A0, rhs)[2])
     for drag in (0.0, D["d_xy ~ K_aero*4*w_hover [N s/m]"]):
-        A, B = continuous()
+        A, B = continuous(I=P.I_full)
         A[3, 3] = -drag / P.m
         A0, B0 = closed_loop(impl=impl, extra=zoh(A, B, DT))
         z = np.zeros(A0.shape[0])
@@ -110,21 +112,21 @@ for impl in ("a", "b"):
 a, b = res["a"], res["b"]
 # ---- implementation (a): the original entry-06 numbers (kept visible)
 rp = a["mg"]["roll"]
-rep.check("(a) nominal closed loop Schur stable, spectral radius 0.9587", abs(a["rho"] - 0.9587) < 1e-4)
+rep.check("(a) nominal closed loop Schur stable, spectral radius 0.9591", abs(a["rho"] - 0.9591) < 1e-4)
 rep.check("(a) roll/pitch: w_c = 28.5 rad/s = 1.21/t_att, PM = 41.5 deg, GM = 5.8 (15.3 dB)",
           abs(rp["wc"] - 28.5) < 0.3 and abs(rp["wc"] * t_att - 1.21) < 0.02 and abs(rp["pm"] - 41.5) < 0.5
           and abs(rp["gm"] - 5.83) < 0.05 and abs(a["mg"]["pitch"]["pm"] - rp["pm"]) < 0.2)
-rep.check("(a) collective: w_c = 7.6 rad/s, PM = 52 deg, GM 24.4; yaw: w_c = 9.2 rad/s, PM = 54 deg, GM 19.9",
+rep.check("(a) collective: w_c = 7.6 rad/s, PM = 52 deg, GM 24.4; yaw: w_c = 9.3 rad/s, PM = 54 deg, GM 19.8",
           abs(a["mg"]["collective"]["wc"] - 7.6) < 0.1 and abs(a["mg"]["collective"]["pm"] - 52.2) < 0.5
-          and abs(a["mg"]["yaw"]["wc"] - 9.25) < 0.1 and abs(a["mg"]["yaw"]["pm"] - 54.0) < 0.5
-          and abs(a["mg"]["collective"]["gm"] - 24.4) < 0.1 and abs(a["mg"]["yaw"]["gm"] - 19.9) < 0.1)
-rep.check("(a) delay cliff D = 25.4 ms = 2.54 dt = 0.60 t_att; PM/w_c agrees to 0.2 ms",
-          abs(a["Dc"] - 0.02537) < 2e-4 and abs(np.radians(rp["pm"]) / rp["wc"] - a["Dc"]) < 2e-4)
-rep.check("(a) lag cliff: true tau_m = 3.28 x nominal", abs(a["Lc"] / tau - 3.28) < 0.01)
+          and abs(a["mg"]["yaw"]["wc"] - 9.30) < 0.1 and abs(a["mg"]["yaw"]["pm"] - 54.0) < 0.5
+          and abs(a["mg"]["collective"]["gm"] - 24.4) < 0.1 and abs(a["mg"]["yaw"]["gm"] - 19.76) < 0.1)
+rep.check("(a) delay cliff D = 24.05 ms = 2.41 dt = 0.57 t_att", abs(a["Dc"] - 0.02405) < 1e-4 and abs(a["Dc"] / t_att - 0.57) < 0.01)
+rep.check("(a) lag cliff: true tau_m = 3.20 x nominal", abs(a["Lc"] / tau - 3.20) < 0.01)
 
 # ---- implementation (b): chosen
 rb = b["mg"]["roll"]
-rep.check("(b) the predictor is exact: nominal closed-loop spectral radius unchanged (0.9587)", abs(b["rho"] - a["rho"]) < 1e-9)
+rep.check("(b) nominal closed-loop spectral radius 0.9592: the predictor is no longer exact, its inertia is diagonal and the plant's is full",
+          abs(b["rho"] - 0.9592) < 1e-4 and b["rho"] != a["rho"])
 rep.check("(b) roll/pitch: w_c = 25.2 rad/s = 1.07/t_att, PM = 35.6 deg, GM = 2.66 (8.5 dB)",
           abs(rb["wc"] - 25.2) < 0.2 and abs(rb["wc"] * t_att - 1.07) < 0.02 and abs(rb["pm"] - 35.6) < 0.3
           and abs(rb["gm"] - 2.66) < 0.03 and abs(20 * np.log10(rb["gm"]) - 8.5) < 0.1)
@@ -133,15 +135,23 @@ rep.check("(b) collective: w_c = 7.3 rad/s, PM = 49.8 deg, GM = 8.9; yaw: w_c = 
           and abs(b["mg"]["collective"]["gm"] - 8.87) < 0.1 and abs(b["mg"]["yaw"]["wc"] - 8.8) < 0.1
           and abs(b["mg"]["yaw"]["pm"] - 51.3) < 0.5 and abs(b["mg"]["yaw"]["gm"] - 7.4) < 0.1)
 rep.check("(b) each loop has a single gain crossover", all(v["n_cross"] == 1 for v in b["mg"].values()))
-rep.check("(b) additional-delay cliff D = 24.6 ms = 2.46 dt = 0.58 t_att (beyond the modelled period); PM/w_c agrees to 0.2 ms",
-          abs(b["Dc"] - 0.02462) < 2e-4 and abs(b["Dc"] / DT - 2.46) < 0.02 and abs(b["Dc"] / t_att - 0.58) < 0.01
-          and abs(np.radians(rb["pm"]) / rb["wc"] - b["Dc"]) < 2e-4)
-rep.check("(b) lag cliff: true tau_m = 2.86 x nominal (inside a 4x sweep, outside +-50 %)", abs(b["Lc"] / tau - 2.86) < 0.01 and 1.5 < b["Lc"] / tau < 4)
+rep.check("(b) additional-delay cliff D = 23.05 ms = 2.30 dt = 0.54 t_att (beyond the modelled period)",
+          abs(b["Dc"] - 0.02305) < 5e-5 and abs(b["Dc"] / DT - 2.30) < 0.01 and abs(b["Dc"] / t_att - 0.54) < 0.01)
+wc_l, pm_l = locus_margin(P.I_full)
+rep.check("(b) one-axis margins are optimistic: PM/w_c = 24.4-24.5 ms per axis, but 23.05 ms for the largest eigenvalue of the coupled loop, the cliff",
+          all(0.0243 < np.radians(b["mg"][ch]["pm"]) / b["mg"][ch]["wc"] < 0.0246 for ch in ("roll", "pitch"))
+          and abs(np.radians(pm_l) / wc_l - b["Dc"]) < 5e-5, f"{1e3 * np.radians(pm_l) / wc_l:.2f} ms at {wc_l:.1f} rad/s")
+old = [cliff("D", 0.0, 0.08, impl=i, I=P.I_diag) for i in "ab"] + [cliff("tau_true", 1.5 * tau, 6 * tau, impl="b", I=P.I_diag) / tau]
+rep.check("superseded values (plant analysed with the diagonal inertia): delay cliffs 25.4 ms (a), 24.6 ms (b); lag cliff 2.86 (b)",
+          abs(old[0] - 0.02537) < 5e-5 and abs(old[1] - 0.02462) < 5e-5 and abs(old[2] - 2.861) < 0.002)
+rep.check("full inertia: the smallest principal moment is 15.74e-6 kg m^2, 5 % below I_xx",
+          abs(np.linalg.eigvalsh(P.I_full)[0] - 15.74e-6) < 1e-8 and abs(1 - np.linalg.eigvalsh(P.I_full)[0] / P.I_full[0, 0] - 0.05) < 0.002)
+rep.check("(b) lag cliff: true tau_m = 2.80 x nominal (inside a 4x sweep, outside +-50 %)", abs(b["Lc"] / tau - 2.796) < 0.01 and 1.5 < b["Lc"] / tau < 4)
 ok = all(spectral_radius(closed_loop(tau_true=s * tau, impl="b")[0]) < 1 for s in (0.3, 0.5, 0.7, 1.3, 1.5, 2.0))
 rep.check("(b) lag errors of -70, -50, -30, +30, +50, +100 % all leave the nominal loop stable", ok)
 Lc_lo = cliff("tau_true", 0.1 * tau, 0.3 * tau, impl="b")
-rep.check("(b) LOWER lag cliff: a true motor faster than 0.186 tau_m (12 ms = 1.2 dt) destabilizes the predictor-based loop",
-          abs(Lc_lo / tau - 0.186) < 0.002 and abs(Lc_lo / DT - 1.20) < 0.02
+rep.check("(b) LOWER lag cliff: a true motor faster than 0.213 tau_m (14 ms = 1.4 dt) destabilizes the predictor-based loop",
+          abs(Lc_lo / tau - 0.213) < 0.002 and abs(Lc_lo / DT - 1.38) < 0.02
           and spectral_radius(closed_loop(tau_true=0.1 * tau, impl="b")[0]) > 1)
 rep.check("(a) has no lower lag cliff: true motors down to 0.01 tau_m stay stable",
           all(spectral_radius(closed_loop(tau_true=s * tau, impl="a")[0]) < 1 for s in (0.01, 0.05, 0.1)))
@@ -160,10 +170,10 @@ rep.check("ramp 1 m/s: setpoint lag 0.466 m (a) / 0.476 m (b, one period more); 
 T_SOLVE_WORST_EST = 0.009          # on-board worst-case solve estimate (entry 06, section 10) -- an estimate
 budget_a = (a["Dc"] + DT / 2) - DT / 2 - T_SOLVE_WORST_EST
 budget_b = (b["Dc"] + DT / 2 + DT) - DT / 2 - DT
-rep.check("budget left for injected delay + estimation latency: (a) 25.4 - 9 = 16.4 ms (if the 9 ms worst-case solve holds), (b) 24.6 ms",
-          abs(budget_a - 0.0164) < 3e-4 and abs(budget_b - 0.0246) < 3e-4 and budget_b > budget_a)
-rep.check("total tolerable effective delay at the cliff: (a) 30.4 ms; (b) 39.6 ms (hold 5 + computation 10 + 24.6)",
-          abs(a["Dc"] + DT / 2 - 0.0304) < 3e-4 and abs(b["Dc"] + DT / 2 + DT - 0.0396) < 3e-4)
+rep.check("budget left for injected delay + estimation latency: (a) 24.05 - 9 = 15.05 ms (if the 9 ms worst-case solve holds), (b) 23.05 ms",
+          abs(budget_a - 0.01505) < 1e-4 and abs(budget_b - 0.02305) < 1e-4 and budget_b > budget_a)
+rep.check("total tolerable effective delay at the cliff: (a) 29.05 ms; (b) 38.05 ms (hold 5 + computation 10 + 23.05)",
+          abs(a["Dc"] + DT / 2 - 0.02905) < 1e-4 and abs(b["Dc"] + DT / 2 + DT - 0.03805) < 1e-4)
 
 # ---------------------------------------------------------------- heading frame: the hover model is yaw-invariant
 from scipy.optimize import approx_fprime

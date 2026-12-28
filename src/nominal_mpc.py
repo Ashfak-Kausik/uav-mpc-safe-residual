@@ -6,6 +6,10 @@ Cost over the horizon (entry 08, section 2), with U the commanded-thrust deviati
 Hard constraints (entry 06, section 4): rotor box and rate limit on the commands. Soft: tilt and altitude, one slack
 per family. No terminal set and no disturbance model, so a constant mismatch leaves a constant offset (Q2, Q3).
 
+Lift compensation (entry 08, section 7): the thrust lost by tilting is computed from the plan and added as a known
+part u_c of the command. The QP keeps its Hessian and gradient and solves for v = u - u_c, with the box and the rate
+limit rewritten so that they hold for the real command u. It is feedforward, so the loop is unchanged.
+
 This controller is never modified by a learned correction. The only entrance for one is `correction`, which shifts the
 position and yaw entries of the reference and is never differentiated (entry 08, section 2).
 """
@@ -16,7 +20,7 @@ import numpy as np
 from scipy.linalg import solve_discrete_are
 
 from . import params as P
-from .linear_model import NU, NX, NY, continuous, flatness_maps, zoh
+from .linear_model import NU, NX, NY, continuous, flatness_maps, lift_compensation, zoh
 from .plant import POS, QUAT, RATE, VEL
 
 INF = 1e30
@@ -38,6 +42,7 @@ class MpcDesign:
     z_min: float = 0.0                # m, soft
     rho1: float = 1e4                 # linear slack penalty
     rho2: float = 1e2                 # quadratic slack penalty
+    lift_compensation: bool = True    # entry 08, section 7; False is the controller flown in Phase 3
 
     @property
     def du_max(self):
@@ -47,7 +52,7 @@ class MpcDesign:
 
 @dataclass
 class Solution:
-    U: np.ndarray                     # (N, 4) commanded-thrust deviations
+    U: np.ndarray                     # (N, 4) commanded-thrust deviations, compensation included
     slacks: np.ndarray                # (tilt [rad], altitude [m])
     lam: np.ndarray                   # multipliers: > 0 at an active upper bound, < 0 at an active lower bound
     status: int                       # DAQP exit flag, 1 = optimal
@@ -140,34 +145,44 @@ class NominalMPC:
         self.reset()
 
     # --- the QP -----------------------------------------------------------------------------------------------------
-    def qp_vectors(self, x0, u_prev, window):
-        """(f, lower, upper) for initial state x0, last issued command u_prev and flat window (N+1, 6, 4)."""
+    def qp_vectors(self, x0, u_prev, window, u_c=None):
+        """(f, lower, upper) for initial state x0, last issued command u_prev and flat window (N+1, 6, 4).
+
+        u_c: known part of the command per rotor over the horizon (N,). The variable is then v = u - u_c, and x0 holds
+        the thrust estimate without its compensation part. u_prev is always the real command. Only the box and the
+        rate bounds change (entry 08, section 7).
+        """
         d, nU, N = self.design, self.nU, self.N
+        c = np.zeros(nU) if u_c is None else np.repeat(u_c, NU)
+        c_step = c - np.r_[np.zeros(NU), c[:-NU]]
         f = np.r_[self.F_x @ x0 + self.F_ref @ np.reshape(window, -1), d.rho1, d.rho1]
         rate = np.zeros(nU); rate[:NU] = u_prev
         tx, ax = self.tilt_x @ x0, self.alt_x @ x0
-        lower = np.r_[np.full(nU, self.u_min), 0, 0, rate - d.du_max, np.full(4 * N, -INF), d.z_min - ax]
-        upper = np.r_[np.full(nU, self.u_max), INF, INF, rate + d.du_max, d.tilt_max - tx, d.tilt_max + tx,
+        lower = np.r_[self.u_min - c, 0, 0, rate - c_step - d.du_max, np.full(4 * N, -INF), d.z_min - ax]
+        upper = np.r_[self.u_max - c, INF, INF, rate - c_step + d.du_max, d.tilt_max - tx, d.tilt_max + tx,
                       np.full(N, INF)]
         return f, lower, upper
 
-    def solve(self, x0, u_prev, window):
-        """Solve the QP of entry 08 with the constraints of entry 06 (DAQP, dual active set)."""
-        f, lower, upper = self.qp_vectors(x0, u_prev, window)
+    def solve(self, x0, u_prev, window, u_c=None):
+        """Solve the QP of entry 08 with the constraints of entry 06 (DAQP, dual active set). Arguments: qp_vectors."""
+        f, lower, upper = self.qp_vectors(x0, u_prev, window, u_c)
         z, _, status, info = daqp.solve(self.H, f, self.A, upper, lower, primal_tol=1e-9)
         z, lam = np.asarray(z), np.asarray(info["lam"])
         nU, N = self.nU, self.N
         box, rate = lam[:nU], lam[self.nz:self.nz + nU]
         tilt, alt = lam[self.nz + nU:self.nz + nU + 4 * N], lam[self.nz + nU + 4 * N:]
         counts = (box > 0, box < 0, rate > 0, rate < 0, tilt != 0, alt != 0)
-        return Solution(z[:nU].reshape(N, NU), z[nU:], lam, status, info["iterations"],
+        U = z[:nU].reshape(N, NU)
+        if u_c is not None:
+            U = U + u_c[:, None]
+        return Solution(U, z[nU:], lam, status, info["iterations"],
                         info["solve_time"], info["setup_time"],
                         {kind: int(c.sum()) for kind, c in zip(KINDS, counts)})
 
-    def kkt_residuals(self, sol, x0, u_prev, window):
+    def kkt_residuals(self, sol, x0, u_prev, window, u_c=None):
         """(primal [abs], stationarity [relative], complementarity [abs], dual sign) of a solution (entry 06, s.8)."""
-        f, lower, upper = self.qp_vectors(x0, u_prev, window)
-        z = np.r_[sol.U.reshape(-1), sol.slacks]
+        f, lower, upper = self.qp_vectors(x0, u_prev, window, u_c)
+        z = np.r_[(sol.U if u_c is None else sol.U - u_c[:, None]).reshape(-1), sol.slacks]
         A = np.vstack([np.eye(self.nz), self.A])
         Az, Hz, lam = A @ z, self.H @ z, sol.lam
         primal = max(0.0, (Az - upper).max(), (lower - Az).max())
@@ -186,15 +201,18 @@ class NominalMPC:
         """Times of the reference window. The command computed at t acts from t + dt, so the window starts there."""
         return t + self.design.dt * np.arange(1, self.N + 2)
 
-    def predict(self, x):
+    def predict(self, x, lift_now=(0.0, 0.0)):
         """(x_{k+1|k}, psi): state at the end of this period in the heading frame, with the command in flight applied.
 
         x_{k+1|k} = Phi [rigid; f_hat] + Gam u_{k-1}. The thrusts are the controller's own estimate, because the
         vehicle has no thrust sensor (entry 06, section 2); the true thrusts in x[13:17] are never read.
+        lift_now: (f_c, u_c) of the plan at this instant. That part of the thrust only holds the lift lost by tilting,
+        so it is taken out of what the linear model sees (entry 08, section 7).
         """
+        f_c, u_c = lift_now
         psi, th = heading_split(x[QUAT])
         rigid = np.r_[to_heading_frame(x[POS], psi), to_heading_frame(x[VEL], psi), th, x[RATE]]
-        return self.Phi @ np.r_[rigid, self.f_hat] + self.Gam @ self.u_flight, psi
+        return self.Phi @ np.r_[rigid, self.f_hat - f_c] + self.Gam @ (self.u_flight - u_c), psi
 
     def control(self, x, t, plan, correction=None):
         """One period: from the 17-state x at time t, the commanded thrusts [N] to apply from t + dt, and the solution.
@@ -203,14 +221,18 @@ class NominalMPC:
         It is added to order 0 of the window only, so it reaches no derivative and no feedforward (entry 08, s.2).
         """
         window = plan.flat(self.window_times(t))
+        lift_now, u_c = (0.0, 0.0), None
+        if self.design.lift_compensation:                          # from the plan alone, before any correction
+            lift_now = [v[0] for v in lift_compensation(plan.flat(t))]
+            u_c = lift_compensation(window)[1][:self.N]
         if correction is not None:
             window[:, 0] += correction
-        x_pred, psi = self.predict(x)
+        x_pred, psi = self.predict(x, lift_now)
         window = to_heading_frame(window, psi)
         # Yaw reference relative to the current heading, taken the short way round at the start of the window.
         yaw0 = window[0, 0, 3]
         window[:, 0, 3] += (yaw0 - psi + np.pi) % (2 * np.pi) - np.pi - yaw0
-        sol = self.solve(x_pred, self.u_flight, window)
+        sol = self.solve(x_pred, self.u_flight, window, u_c)
         if sol.status != 1:
             raise RuntimeError(f"DAQP exit flag {sol.status} at t = {t:.3f} s")   # feasible by design (entry 06, s.4)
         # Entry 05, timing step 2: clip to the box. This only removes the solver's 1e-9 feasibility tolerance.

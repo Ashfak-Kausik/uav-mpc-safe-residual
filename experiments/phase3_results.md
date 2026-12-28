@@ -1,5 +1,7 @@
 # Phase 3 results: the nominal MPC in MuJoCo
 
+> **Superseded in part (2026-12-28).** This file records the first flights: no lift compensation, circle with a 1.5 s fade-in. The decisions taken on its open points, and all flights repeated, are in [phase3b_results.md](phase3b_results.md). The settings file has changed since; `lift_compensation = false` and `tb = 1.5` for the circle reproduce the numbers below.
+
 2026-12-28. Predictions were written first, in [phase3_predictions.md](phase3_predictions.md). Settings: [configs/phase3_nominal.toml](../configs/phase3_nominal.toml). Nothing was tuned. Errors are taken at the control instants; "interior" leaves out the first 1.5 s and the last 1 s (entry 08, section 5).
 
 **Status: stopped at a failed prediction.** The registered delay cliff (P4, 24.6 ms) is too high for the simulated plant: the loop is already unstable at 24 ms. The cause is known (section 1). The controller, the plant and the notebook have not been changed in response.

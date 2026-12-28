@@ -6,7 +6,7 @@ from quad_sym import Report
 from linmodel import NX, NU
 from mpc06 import DT, N, K, U_MIN, U_MAX, DU_MAX, TILT_MAX
 from ref08 import (Fx, Fflat, Fpos, NWS, LAMBDA, simulate, closed_loop_traj, rho, bisect, oracle, traj_step,
-                   traj_ramp, traj_fig8, interior, rms_int)
+                   traj_ramp, traj_fig8, interior, rms_int, lift_thrust, lift_command, force_error)
 
 rep = Report("check_08_reference_correction")
 
@@ -23,8 +23,8 @@ rep.check("closed-loop matrix reproduces the simulated free response (60 steps)"
 rd = bisect(lambda D: rho(closed_loop_traj(D=D)) - 1, 0.0, 0.04)
 rl_hi = bisect(lambda s: rho(closed_loop_traj(tau_ratio=s)) - 1, 1.5, 4.0)
 rl_lo = bisect(lambda s: rho(closed_loop_traj(tau_ratio=s)) - 1, 0.1, 0.3)
-rep.check("trajectory law: spectral radius 0.9582; delay cliff 24.6 ms; lag cliffs 0.186 and 2.86 (entry 06 values to 0.1 ms / 0.005)",
-          abs(rho(A0) - 0.9582) < 1e-4 and abs(rd - 0.02459) < 1e-4 and abs(rl_lo - 0.186) < 0.002 and abs(rl_hi - 2.857) < 0.003,
+rep.check("trajectory law: spectral radius 0.9588; delay cliff 23.02 ms; lag cliffs 0.213 and 2.79 (entry 06 values to 0.1 ms / 0.005)",
+          abs(rho(A0) - 0.9588) < 1e-4 and abs(rd - 0.02302) < 5e-5 and abs(rl_lo - 0.213) < 0.002 and abs(rl_hi - 2.792) < 0.003,
           f"{rd*1e3:.2f} ms, {rl_lo:.3f}, {rl_hi:.3f}")
 
 # ---------------------------------------------------------------- 1. reference content: trajectory vs constant set-point
@@ -41,8 +41,9 @@ rep.check("figure-8 (A = 0.28 m, period 3 s): peak speed 0.83 m/s, peak accelera
           f"{spd:.3f} m/s, {acc:.3f} m/s^2")
 e_traj, e_const = rms_int(f8[0], simulate(f8)), rms_int(f8[0], simulate(f8, law="const"))
 print(f"   figure-8 interior RMS: trajectory {e_traj*1e3:.4f} mm, constant set-point {e_const*1e3:.1f} mm")
-rep.check("figure-8, nominal plant: trajectory reference tracks to < 0.05 mm RMS (interior); constant set-point ablation 232 mm",
-          e_traj < 5e-5 and abs(e_const - 0.232) < 0.003, f"{e_traj*1e3:.4f} mm")
+e_diag = rms_int(f8[0], simulate(f8, I=P.I_diag))
+rep.check("figure-8, no mismatch: 0.42 mm RMS (interior), all of it from the inertia simplification (0.0005 mm on a plant with diagonal inertia); set-point ablation 232 mm",
+          abs(e_traj - 0.42e-3) < 1e-5 and e_diag < 1e-6 and abs(e_const - 0.232) < 0.003, f"{e_traj*1e3:.4f} mm, {e_diag*1e3:.4f} mm")
 cons = []
 for name, pl in (("step", step), ("ramp", ramp), ("fig8", f8)):
     for mm in (dict(), dict(mass_ratio=1.3), dict(D=0.02), dict(tau_ratio=2.0)):
@@ -84,8 +85,8 @@ rep.check("feedback on measured velocity (lead of -2 ... +4 periods) moves the d
           abs(fb[("vel", -2)] - rd) < 1e-4 and abs(fb[("vel", 4)] - rd) < 1e-4)
 rep.check("feedback on position (gain -0.5 ... +1) moves it by < 0.35 ms",
           abs(fb[("pos", -0.5)] - rd) < 3.5e-4 and abs(fb[("pos", 1.0)] - rd) < 3.5e-4)
-rep.check("feedback on TILT moves it strongly both ways: -0.2 m/rad -> 20.8 ms (narrows 15 %), +0.2 m/rad -> 29.0 ms (widens 18 %)",
-          abs(fb[("tilt", -0.2)] - 0.0208) < 2e-4 and abs(fb[("tilt", 0.2)] - 0.0290) < 2e-4
+rep.check("feedback on TILT moves it strongly both ways: -0.2 m/rad -> 19.5 ms (narrows 15 %), +0.2 m/rad -> 26.9 ms (widens 17 %)",
+          abs(fb[("tilt", -0.2)] - 0.01955) < 1e-4 and abs(fb[("tilt", 0.2)] - 0.02695) < 1e-4
           and fb[("tilt", -0.1)] < rd < fb[("tilt", 0.1)])
 
 # ---------------------------------------------------------------- 3. the oracle
@@ -108,8 +109,11 @@ dr20, y020, *_ = oracle(f8, D=0.02)
 si = interior(f8.shape[1])
 mx20 = np.abs(dr20[si]).max()
 rep.check("(b) ... and nonzero on the figure-8 (delay 20 ms)", mx20 > 1e-5, f"max |dr| {mx20*1e3:.3f} mm")
-# (c) is the delay oracle a time advance by D?  Tested: no.
-dr10 = oracle(f8, D=0.01)[0]
+# (c) is the delay oracle a time advance by D?  Tested: no. The delay's own part is the PAIRED difference between the oracles with
+# and without the delay: the plain oracle also corrects the inertia simplification, which has nothing to do with the delay.
+dr00 = oracle(f8)[0]
+dr10 = oracle(f8, D=0.01)[0] - dr00
+paired20 = dr20 - dr00
 mx10 = np.abs(dr10[si]).max()
 T8 = f8.shape[1]
 
@@ -126,11 +130,15 @@ def best_advance(drD):
     return best
 
 
-ba = best_advance(dr20)
-tgt = dr20[si, :2].reshape(-1)
+ba = best_advance(paired20)
+tgt = paired20[si, :2].reshape(-1)
+mx00, mxp = np.abs(dr00[si]).max(), np.abs(paired20[si]).max()
+plain = dr20[si, :2].reshape(-1)
 Xd = np.column_stack([f8[o][si, :2].reshape(-1) for o in range(1, 6)])
 c_, *_ = np.linalg.lstsq(Xd, tgt, rcond=None)
 r2_joint = 1 - np.sum((tgt - Xd @ c_) ** 2) / np.sum(tgt ** 2)
+cp, *_ = np.linalg.lstsq(Xd, plain, rcond=None)
+r2_plain = 1 - np.sum((plain - Xd @ cp) ** 2) / np.sum(plain ** 2)
 r2_single = []
 for o in range(1, 6):
     x1 = f8[o][si, :2].reshape(-1, 1)
@@ -140,11 +148,11 @@ print(f"   delay 20 ms oracle: best pure time advance {ba[0]*1e3:.1f} ms (residu
       [round(v, 3) for v in r2_single], f"; joint {r2_joint:.3f}")
 rep.check("(c) the delay oracle is NOT a time advance by D: the best pure advance is ~1 ms and leaves 85 % of it unexplained",
           abs(ba[0]) <= 0.002 and ba[1] > 0.8, f"{ba[0]*1e3:.1f} ms, residual {ba[1]:.3f}")
-rep.check("(c) no single derivative explains it (R^2 <= 0.56); jointly the plan's 1st-5th derivatives explain 95 % (R^2 = 0.948)",
-          max(r2_single) < 0.56 and abs(r2_joint - 0.948) < 0.01)
-rep.check("(c) it is linear in D (max 1.45 mm at 10 ms, 2.96 mm at 20 ms) and 5.6x smaller than a naive advance D v_max = 16.6 mm",
-          abs(mx10 - 0.00145) < 3e-5 and abs(mx20 - 0.00296) < 5e-5 and abs(mx20 / mx10 - 2.04) < 0.05
-          and abs(0.02 * spd / mx20 - 5.6) < 0.1)
+rep.check("(c) no single derivative explains it (R^2 <= 0.56); jointly the plan's 1st-5th derivatives explain 94 % (R^2 = 0.944); unpaired only 72 %",
+          max(r2_single) < 0.56 and abs(r2_joint - 0.944) < 0.005 and abs(r2_plain - 0.720) < 0.005, f"{r2_joint:.3f}, {r2_plain:.3f}")
+rep.check("(c) it is linear in D (max 1.48 mm at 10 ms, 3.01 mm at 20 ms) and 5.5x smaller than a naive advance D v_max = 16.6 mm; without a delay the oracle is 0.90 mm",
+          abs(mx10 - 0.00148) < 3e-5 and abs(mxp - 0.00301) < 3e-5 and abs(mxp / mx10 - 2.04) < 0.05
+          and abs(0.02 * spd / mxp - 5.5) < 0.1 and abs(mx00 - 0.00090) < 1e-5)
 dr30, *_ = oracle(f8, D=0.030)
 grow = simulate(f8, dr=dr30, x0=xp, D=0.030) - simulate(f8, dr=dr30, D=0.030)
 decay = simulate(f8, dr=dr20, x0=xp, D=0.020) - simulate(f8, dr=dr20, D=0.020)
@@ -169,11 +177,11 @@ for name, mm in (("delay", dict(D=0.02)), ("mass", dict(mass_ratio=1.2)), ("drag
         trunc[(name, L)] = 1 - rms_int(f8[0], simulate(f8, dr=d, **mm)) / before
 print("   oracle kernel (future samples holding 95 %, 99 % of the weight; share on past errors):", prev)
 print("   fraction of the error removed with preview limited to L samples:", {k: round(v, 3) for k, v in trunc.items()})
-rep.check("preview: the full oracle's kernel is long (95 % of its future weight within 112 samples = 1.1 s for delay, 38-46 for the others)",
-          prev["delay"][0] == 112 and prev["mass"][0] == 46 and prev["lag"][0] == 38)
-rep.check("with preview limited to the 21-step horizon window the oracle still removes 72-93 % of the error; with 0.5 s, 95-98 %",
-          all(0.72 <= trunc[(n, NWS)] <= 0.93 for n in prev) and all(0.94 <= trunc[(n, 50)] <= 0.985 for n in prev))
-rep.check("with NO preview (past errors only) the same correction makes tracking WORSE at every case (-63 % to -90 %)",
+rep.check("preview: the full oracle's kernel is long (95 % of its future weight within 130 samples = 1.3 s for delay, 37-46 for the others)",
+          prev["delay"][0] == 130 and prev["mass"][0] == 46 and prev["lag"][0] == 37)
+rep.check("with preview limited to the 21-step horizon window the oracle still removes 73-93 % of the error; with 0.5 s, 93-98 %",
+          all(0.72 <= trunc[(n, NWS)] <= 0.93 for n in prev) and all(0.925 <= trunc[(n, 50)] <= 0.985 for n in prev))
+rep.check("with NO preview (past errors only) the same correction makes tracking WORSE at every case (-63 % to -93 %)",
           all(trunc[(n, 0)] < -0.6 for n in prev))
 
 # ---------------------------------------------------------------- 4. tests over the admissible set (figure-8)
@@ -192,13 +200,43 @@ rep.check("oracle cuts the error by > 90 % at every point", all(a / b < 0.1 for 
           f"worst remaining fraction {max(a / b for (b, a) in TB.values()):.3f}")
 rep.check("... and by >= 95 % at every point except drag x16 (94.9 %)",
           all(a / b < 0.05 for k, (b, a) in TB.items() if k != ("drag_scale", 16)) and abs(1 - TB[("drag_scale", 16)][1] / TB[("drag_scale", 16)][0] - 0.949) < 0.002)
-rep.check("table spot values: mass 1.2 105.1 -> 1.03 mm; drag x16 103.6 -> 5.29 mm; lag x2 2.08 -> 0.069 mm; delay 20 ms 0.678 -> 0.023 mm",
+rep.check("table spot values: mass 1.2 105.1 -> 1.03 mm; drag x16 103.6 -> 5.29 mm; lag x2 2.11 -> 0.070 mm; delay 20 ms 0.774 -> 0.024 mm",
           abs(TB[("mass_ratio", 1.2)][0] - 0.1051) < 3e-4 and abs(TB[("mass_ratio", 1.2)][1] - 0.00103) < 3e-5
           and abs(TB[("drag_scale", 16)][0] - 0.1036) < 3e-4 and abs(TB[("drag_scale", 16)][1] - 0.00529) < 5e-5
-          and abs(TB[("tau_ratio", 2.0)][0] - 0.00208) < 2e-5 and abs(TB[("tau_ratio", 2.0)][1] - 0.000069) < 3e-6
-          and abs(TB[("D", 0.02)][0] - 0.000678) < 5e-6 and abs(TB[("D", 0.02)][1] - 0.000023) < 2e-6)
+          and abs(TB[("tau_ratio", 2.0)][0] - 0.002113) < 1e-5 and abs(TB[("tau_ratio", 2.0)][1] - 0.000070) < 2e-6
+          and abs(TB[("D", 0.02)][0] - 0.000774) < 5e-6 and abs(TB[("D", 0.02)][1] - 0.000024) < 2e-6)
 rep.check("about half of the oracle's weight lies on past errors (0.45-0.54)", all(0.45 <= v[2] <= 0.54 for v in prev.values()))
 rep.check("why the correction must never be differentiated: the 5th-order central difference weights samples by up to 2.5/dt^5 = 2.5e10",
           abs(2.5 / DT**5 - 2.5e10) < 1e3)
+
+# ---------------------------------------------------------------- 5. what a delay costs by itself: paired runs (2026-12-28)
+base_new, base_old = simulate(f8), simulate(f8, I=P.I_diag)
+pair = {(n, D): rms_int(b, simulate(f8, D=D, I=I)) for n, b, I in (("full", base_new, P.I_full), ("diag", base_old, P.I_diag)) for D in (0.01, 0.02)}
+rep.check("paired delay cost on the figure-8 (path with minus path without the delay): 0.34 mm at 10 ms, 0.68 mm at 20 ms, with either inertia",
+          all(abs(pair[(n, 0.01)] - 0.34e-3) < 5e-6 and abs(pair[(n, 0.02)] - 0.68e-3) < 5e-6 for n in ("full", "diag")),
+          ", ".join(f"{k[0]} {k[1]*1e3:.0f} ms: {v*1e3:.4f}" for k, v in pair.items()))
+old = bisect(lambda D: rho(closed_loop_traj(D=D, I=P.I_diag)) - 1, 0.0, 0.04)
+rep.check("superseded value (plant analysed with the diagonal inertia): delay cliff 24.6 ms", abs(old - 0.02459) < 5e-5)
+
+# ---------------------------------------------------------------- 7. lift compensation (2026-12-28)
+dT, dTd = lift_thrust(f8)
+rep.check("missing thrust on the figure-8: never negative, at most 5.8 % of the weight; its analytic rate matches a difference quotient",
+          dT.min() >= 0 and abs(dT.max() / (P.m * P.g) - 0.058) < 5e-4 and np.abs(np.gradient(dT, DT) - dTd)[1:-1].max() < 0.005 * np.abs(dTd).max())
+lag, f, uc = np.exp(-DT / P.tau_m), 0.0, lift_command(f8)[:, 0]
+delivered = [f := lag * f + (1 - lag) * (uc[k] + uc[k + 1]) / 2 for k in range(len(uc) - 1)]
+rep.check("the commanded compensation, sent through the motor lag at its mid-period values, delivers dT/4 (to 0.1 % of its peak)",
+          np.abs(np.array(delivered) - dT[1:] / 4).max() < 1e-3 * dT.max() / 4)
+pred = {}
+for c in (False, True):
+    acc = force_error(f8, c)
+    e = (simulate(f8, acc=acc)[:, :3] - f8[0][:, :3])[si] * 1e3
+    pred[c] = (np.sqrt((e**2).sum(1).mean()), np.sqrt((e**2).mean(0)), e[:, 2].mean())
+    pert = [simulate(f8, acc=acc, x0=xp, D=D) - simulate(f8, acc=acc, D=D) for D in (0.0, 0.02)]
+    same = [np.abs(p - (simulate(f8, x0=xp, D=D) - simulate(f8, D=D))).max() for p, D in zip(pert, (0.0, 0.02))]
+    rep.check(f"plan-driven forces {'with' if c else 'without'} compensation leave the response to a perturbation unchanged (0 and 20 ms delay)", max(same) < 1e-13)
+print("   predicted figure-8 error [mm], forces and inertia:", {("with" if c else "without"): (round(float(v[0]), 2), np.round(v[1], 2).tolist(), round(float(v[2]), 2)) for c, v in pred.items()})
+rep.check("prediction registered before the compensated flights: figure-8 RMS 10.6 -> 2.6 mm, vertical 10.5 -> 0.4 mm, horizontal 1.3 / 2.2 mm",
+          abs(pred[False][0] - 10.62) < 0.02 and abs(pred[True][0] - 2.55) < 0.02 and abs(pred[True][1][2] - 0.39) < 0.01
+          and np.abs(pred[True][1][:2] - [1.31, 2.15]).max() < 0.02)
 
 raise SystemExit(rep.finish())

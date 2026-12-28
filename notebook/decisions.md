@@ -272,6 +272,52 @@ Each check asserted a number that rounding decided, so it passed or failed depen
 - **Why now.** The controller rests on entries 05 to 08, which are finished: the timing (05), the constraints and weights (06), the perturbed plant (07), and the reference content (08, sections 1 and 2).
 - **What is built.** The trajectory-tracking MPC of entry 08 with the constraints of entry 06, in implementation (b). Its design is not changed here, and a learned correction never modifies it: a correction may only shift the position and yaw entries of the reference.
 
+## 2026-12-28 — The plant is analysed with its full inertia matrix (corrects entries 06 to 10)
+
+- **Decision.** Every analysis of the *plant* uses the full inertia matrix. The MPC's *own model* stays diagonal, so the controller does not change.
+- **Why.** Phase 3 found the loop unstable at 24 ms of injected delay, where the notebook promised stability up to 24.6 ms. The linear analysis had used the MPC's diagonal inertia for the plant. The full matrix has a smallest principal moment 5 percent lower, and it couples roll and pitch.
+- **Re-registered values.** The older ones above are kept as recorded and are superseded:
+
+| Quantity | Superseded | Valid |
+|---|---|---|
+| **Delay limit, trajectory MPC, continuous time** | 24.6 ms | **23.02 ms** |
+| Delay limit, set-point MPC, implementation (b) / (a) | 24.6 / 25.4 ms | **23.05 / 24.05 ms** |
+| Budget for injected delay plus estimation latency | 24.6 ms − $D_{\text{est}}$ | **23.0 ms − $D_{\text{est}}$** |
+| Lag-error limits, implementation (b) | 0.186 and 2.86 $\tau_m$ | **0.213 and 2.80 $\tau_m$** |
+| Delay limit with lag ×0.5 / ×1.5 / ×2 | 15.8 / 22.7 / 16.2 ms | **13.5 / 22.2 / 15.9 ms** |
+| Nominal loop gain | 1.000 in every direction | **1.069 at most, 0.932 at least** |
+| Loop gain with 20 ms of delay | 6.28 | **9.43** |
+| $\bar\gamma$ | 13.41 | **16.58** (same combination) |
+| $r_{\text{LP}} - r_H$, largest | 0.032 | **0.048** |
+
+- **What stands.** Θ is the same set: 32 of the 36 combinations are stable. The structured bounds, the mass and drag predictions, Target Result 1 and the hard-layer rule do not change.
+- **The simulator's shift is recorded separately.** Its steps cross at 23.53 ms for $h = 1$ ms, because thrust acts about $h/2$ early. That is never added to the limit.
+- **Margins.** One-axis phase margins now overstate the delay limit (24.4 ms). The largest eigenvalue of the coupled loop gives it correctly (entry 06, section 12).
+
+## 2026-12-28 — The delay buffer of `plant07.py` corrected (entry 07)
+
+It released every command one plant step early, so "20 ms" was 19 ms. It is now exact and tested. Only two nonlinear runs of check 07 used it, and their verdicts did not change.
+
+## 2026-12-28 — Lift compensation in the nominal MPC (entry 08, section 7)
+
+- **Decision.** The nominal MPC compensates for the thrust that tilting costs, $\Delta T = m(|\mathbf a + g\,\mathbf e_3| - (a_z + g))$, with $\mathbf a$ the *planned* acceleration, sent through the same motor-lag inversion as the other feedforward terms. It sits inside the QP, so the box and the rate limit hold for the real command.
+- **Principle.** **Known physics belongs in the nominal model, so that the residual only has to learn what is unknown.** Left in, this error was 16 times the effect of a 20 ms delay, and a residual would mostly have learned a known formula.
+- **Only from the plan.** Never from the measured state and never from a learned value. So it is feedforward: the feedback gain, the closed-loop matrix, the delay limit, Θ and $\bar\gamma$ are unchanged.
+- **It is part of the nominal design.** "The nominal MPC is never modified" means never modified *by the learned correction*, which still only shifts the reference.
+- **Switch.** `lift_compensation = false` gives the controller of Phase 3.
+- **Alternative rejected.** Using the measured tilt. It would be more accurate off the plan, but it is feedback and would change the loop.
+- **Result.** Figure-8 10.9 to 2.6 mm, circle 15.3 to 4.1 mm.
+
+## 2026-12-28 — The circle's fade-in is 2.5 s
+
+Radius 0.5 m and period 3 s are kept. The fade-in goes from 1.5 to 2.5 s, the shortest quarter second for which the *planned* tilt stays below 20° (19.5° at most, against 28.3°). It was chosen from the plan, before any flight.
+
+## 2026-12-28 — Rule for Phase 4: lag and delay are measured as paired flights
+
+- **Rule.** The effect of a lag error or a delay is measured **only** as a paired comparison: two flights with the same plan, the same controller and the same settings, one with the fault and one without. The effect is the difference between the two flown paths, not the difference between two RMS errors.
+- **Why.** These effects are below 1 mm on the figure-8, and the error without any fault is larger (2.6 mm, and 10.9 mm before lift compensation). The plain error can even mislead: without compensation it *fell* from 10.94 to 10.87 mm when 20 ms of delay was added, while the paired cost was 0.71 mm.
+- **Same controller in both flights.** Lift compensation itself changes the paired cost (0.71 to 0.80 mm at 20 ms), so pairs are never formed across controllers.
+
 ## 2026-11-12 — Critical open problem before entry 05 and beyond: F-2
 
 **The reference correction for a dynamic (zero-DC) mismatch is undefined.** The proposal maps the predicted mismatch to "the reference offset that cancels it at steady state". Motor-lag error and delay do not move the equilibrium (entry 04), so they have no steady-state effect, and such a map has nothing to cancel for them. It either does nothing, or, through a noisy prediction, injects a purely state-dependent signal that adds loop gain.

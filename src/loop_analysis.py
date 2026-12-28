@@ -6,7 +6,7 @@ section 6), and stability is that of the constant matrix built here.
 import numpy as np
 
 from . import params as P
-from .linear_model import I_DIAG, NU, NX, continuous, zoh
+from .linear_model import NU, NX, continuous, zoh
 
 
 def feedback_gain(mpc):
@@ -25,11 +25,12 @@ def _sim_step(tau, mass, I, h):
             np.vstack([(1 - a) * Gam_r, (1 - a) * np.eye(NU)]))
 
 
-def period_map(dt, delay, tau=P.tau_m, mass=P.m, I=I_DIAG, sim_h=None):
+def period_map(dt, delay, tau=P.tau_m, mass=P.m, I=P.I_full, sim_h=None):
     """(Phi, {j: G_j}) with x_{k+1} = Phi x_k + sum_j G_j u_{k-j}, u_k being the command computed at t_k.
 
     Total delay: dt (implementation b) plus the injected delay. sim_h = None: exact continuous plant, any delay
     (entry 05, "Fractional delays"). sim_h = h: the simulator's own steps, delay a whole number of them.
+    I is the plant's inertia: the full matrix (entry 06, section 12), while the controller's model stays diagonal.
     """
     total = dt + delay
     if sim_h is None:

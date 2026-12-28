@@ -2,6 +2,8 @@
 
 *Derivation notebook, entry 08. Resolves the two open problems that every later entry depends on: what the "correct" reference correction is for each mismatch, including those with no steady-state effect (audit F-2), and what the reference supplied to the MPC contains (F-7). Implemented in [checks/ref08.py](checks/ref08.py); every number is computed in [checks/check_08_reference_correction.py](checks/check_08_reference_correction.py). The analysis uses the linear closed loop of entries 06–07 (implementation b, thrust estimate), and checks that no constraint becomes active along the test trajectories, so that the unconstrained law is the MPC.*
 
+> **Corrected 2026-12-28 (full inertia).** The numbers in this entry were computed for a plant with the MPC's *diagonal* inertia. The simulated plant has the *full* matrix (entry 03). The old numbers are kept where they stand; section 6 gives the corrected ones and supersedes them.
+
 ---
 
 ## Why this entry exists
@@ -213,6 +215,119 @@ The oracle improves tracking at every one of the 20 points, removing more than 9
 
 ---
 
+## 6. Correction (2026-12-28): the plant has the full inertia matrix
+
+The controller is unchanged. Only the plant it is analysed on is corrected (entry 06, section 12).
+
+| Quantity | Diagonal (superseded) | Full matrix (valid) |
+|---|---|---|
+| Delay cliff of the trajectory law | 24.59 ms | **23.02 ms** |
+| Lag cliffs | 0.186 and 2.86 | **0.213 and 2.79** |
+| Cliff with tilt feedback −0.2 / −0.1 / +0.1 / +0.2 m/rad | 20.8 / 22.6 / 26.7 / 29.0 ms | **19.5 / 21.2 / 24.9 / 26.9 ms** (−15 % / +17 %) |
+| Figure-8 RMS, no mismatch | 0.0005 mm | **0.42 mm** |
+| Figure-8 RMS, delay 5 / 10 / 15 / 20 ms | 0.17 / 0.34 / 0.51 / 0.68 mm | **0.44 / 0.52 / 0.64 / 0.77 mm** |
+| Figure-8 RMS, lag ×0.3 / 0.5 / 0.7 / 1.3 / 1.5 / 2 | 1.5 / 1.1 / 0.6 / 0.6 / 1.1 / 2.1 mm | **1.6 / 1.2 / 0.8 / 0.8 / 1.1 / 2.1 mm** |
+| **Paired** path change by a delay of 10 / 20 ms | 0.34 / 0.68 mm | **0.34 / 0.68 mm** (unchanged) |
+| Error left with the oracle, all lag and delay points | 0.006 to 0.07 mm | **0.010 to 0.07 mm** |
+| Largest oracle correction at 20 ms, paired | 2.96 mm | **3.01 mm** |
+| Future samples that hold 95 % of the delay oracle's weight | 112 (1.1 s) | **130 (1.3 s)** |
+| Delay 20 ms, benefit with preview 0 / 0.21 / 0.5 s | −88 / 72 / 95 % | **−93 / 73 / 93 %** |
+
+The mass and drag rows, the steady offsets and the zero oracle on set-points do not change. The oracle still removes more than 90 percent of the error at all 20 points.
+
+**Two effects that must not be mixed.** The inertia simplification now costs 0.42 mm on the figure-8 without any fault. That is as large as the effect of a delay. A run with a delay therefore shows *both* effects, and its plain error no longer measures the delay. The **paired** difference does: fly the same plan with and without the delay and subtract the two paths. It gives 0.34 and 0.68 mm with either inertia.
+
+The oracle shows the same thing. The plain 20 ms oracle also corrects the inertia error, and the plan's derivatives explain only 72 percent of it. The paired oracle (with the delay minus without) behaves exactly as section 3(c) says: not a time advance, linear in $D$, and 94 percent explained. This is why lag and delay effects are measured only as paired flights ([decisions.md](decisions.md)).
+
+---
+
+## 7. Lift compensation (2026-12-28): the thrust that tilting costs
+
+*Added after Phase 3 flew the nominal MPC in MuJoCo and measured where its error comes from. The prediction below was written before the compensated controller was built.*
+
+**The problem in plain words.** The rotors push along the body's own z axis. When the vehicle tilts, part of that push goes sideways, and less of it holds the vehicle up. The linear model of section 2 does not know this: at any tilt it believes that thrust $T$ gives vertical acceleration $T/m - g$. So on every curve the vehicle sinks, until the position error is large enough for the feedback to ask for the missing thrust. Phase 3 measured this as 10.8 mm of the 10.9 mm RMS on the figure-8. It is about 16 times the effect of a 20 ms delay.
+
+**The missing thrust.** To follow the plan, the rotors must provide the force $m(\mathbf a + g\,\mathbf e_3)$: it accelerates the vehicle by $\mathbf a$ and carries its weight. A rotor force points along the body z axis only, so the body must point along this vector and the thrust must equal its length, $m\,|\mathbf a + g\,\mathbf e_3|$. The linear feedforward already asks for the vertical component, $m(a_z + g)$. The difference is what it misses:
+
+$$\Delta T = m\big(|\mathbf a + g\,\mathbf e_3| - (a_z + g)\big) \;\ge\; 0 .$$
+
+The sign: a vector is never shorter than its vertical component, so $\Delta T$ is never negative. It always adds thrust. It is zero in hover and in purely vertical motion, and grows with the square of the tilt: at 19.7° (the peak of the figure-8) it is 5.8 percent of the weight.
+
+**Through the motor lag.** Like every other feedforward term of section 2, $\Delta T$ is a *delivered* thrust, and the rotors are *commanded* through a lag. Inverting the lag needs the rate of $\Delta T$, which the plan's third derivative gives analytically:
+
+$$\Delta\dot T = m\left(\frac{(\mathbf a + g\,\mathbf e_3)\cdot\dot{\mathbf a}}{|\mathbf a + g\,\mathbf e_3|} - \dot a_z\right), \qquad f_c = \frac{\Delta T}{4}, \qquad u_c = \frac{\Delta T + \tau_m\,\Delta\dot T}{4} .$$
+
+Each rotor gets the same share, so the compensation makes no torque.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf a$, $\dot{\mathbf a}$ | **Planned** acceleration and its rate ($\ddot{\mathbf r}$, $\dddot{\mathbf r}$, position part); never measured | m/s², m/s³ |
+| $a_z$, $\dot a_z$ | Their vertical components | m/s², m/s³ |
+| $\mathbf e_3$ | Unit vector pointing up | none |
+| $g$, $m$ | Gravity, and the mass in the MPC's model | m/s², kg |
+| $T$ | Total thrust | N |
+| $\Delta T$, $\Delta\dot T$ | Missing thrust on the plan, and its rate | N, N/s |
+| $f_c$, $u_c$ | Delivered and commanded compensation, per rotor | N |
+| $\tau_m$ | Motor time constant in the model | s |
+
+**Where it enters the QP.** Adding $u_c$ to the command after the solve would break the box and the rate limit. Adding it only to the input reference would also be wrong: the linear model would predict that the extra thrust makes the vehicle climb, and would remove it again. The model has to know both halves, that $u_c$ is commanded *and* that it is used up by the tilt. That is a change of variable. Split the real command and the thrust estimate into two parts:
+
+$$\mathbf u = \mathbf v + \mathbf u_c(t), \qquad \hat{\mathbf f} = \tilde{\mathbf f} + \mathbf f_c(t) .$$
+
+The part $\mathbf f_c$ only replaces the lift that tilting costs, so it does not appear in the linear motion. The part $\tilde{\mathbf f}$ obeys the old linear model, driven by $\mathbf v$. The QP is therefore the QP of section 2 in the variable $\mathbf v$, with the same Hessian and the same gradient. Only the limits are rewritten, because they apply to the *real* command $\mathbf v + \mathbf u_c$:
+
+- box: $u_{\min} - \mathbf u_{c,k} \le \mathbf v_k \le u_{\max} - \mathbf u_{c,k}$;
+- rate: $|\mathbf v_k - \mathbf v_{k-1} + \mathbf u_{c,k} - \mathbf u_{c,k-1}| \le \delta_{\max}$, and for the first step $|\mathbf v_0 + \mathbf u_{c,0} - \mathbf u_{-1}| \le \delta_{\max}$, with $\mathbf u_{-1}$ the real command in flight;
+- tilt and altitude: unchanged in form.
+
+The prediction of implementation (b) uses the same split: $\tilde{\mathbf f}_k = \hat{\mathbf f}_k - \mathbf f_c(t_k)$ and $\mathbf v_{k-1} = \mathbf u_{k-1} - \mathbf u_c(t_k)$.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf u$, $\mathbf u_{-1}$ | Real command, and the real command in flight, as deviations from hover | N |
+| $\mathbf v$ | Part of the command that the linear model sees; the QP's variable | N |
+| $\hat{\mathbf f}$, $\tilde{\mathbf f}$ | Thrust estimate, and its part in the linear model | N |
+| $\mathbf u_{c,k}$, $\mathbf f_c$ | The four equal compensation commands at horizon step $k$, and delivered thrusts | N |
+| $u_{\min}$, $u_{\max}$, $\delta_{\max}$ | Box and rate limit of entry 06 | N |
+
+**Why the feedback cannot change.** $\mathbf u_c$ and $\mathbf f_c$ depend on the plan and on time, and on nothing that is measured. Where no constraint is active, the command is $\mathbf u = \mathbf K\,\tilde{\mathbf x} + (\text{terms of the plan})$, with the same $\mathbf K$ as before. By section 1 this is a feedforward term: it enters as $\mathbf B_r$ times a signal, and $\mathbf A_{\text{cl}}$ does not contain it. So the gain, the closed-loop matrix, its eigenvalues, the delay limit (23.02 ms), Θ and $\bar\gamma$ are all unchanged. The learned correction does not touch it either: $\Delta T$ is computed from the plan *before* the correction is added.
+
+**What it assumes.**
+- *The vehicle flies the planned tilt.* If it is pushed away from the plan, the compensation is that of the plan, not of the actual tilt. Using the measured tilt would be more accurate, but it would be a feedback term, and it would change the loop.
+- *The mass is the model's.* With a mass error, $\Delta T$ is wrong by the same fraction.
+- *It corrects the length of the thrust, not its direction.* The tilt reference is still the small-angle $\ddot x/g$ (0.344 rad = 19.7° at the peak), where the exact angle is $\arctan(\ddot x/g)$ = 19.0°. Two errors remain: a vertical one, about one fourteenth of the old one, and a *horizontal* one of 3 to 4 percent of the planned acceleration.
+- *The command is held over a period*, while $u_c$ varies smoothly. That is the same small error as for every other feedforward term.
+
+**Prediction (2026-12-28, before the first compensated flight).** The forces that the linear model gets wrong on the plan are computed from the plan and fed into the linear closed loop (`force_error` in [checks/ref08.py](checks/ref08.py)). Without compensation this reproduces what Phase 3 measured, so the method can be trusted. RMS over the interior (from 1.5 s to 1 s before the end), in mm; the full inertia is in the calculation, the attitude kinematics (about 0.3 mm) are not:
+
+| Flight | Without: calculated | Without: measured | **With: predicted** | **With: x / y / z** |
+|---|---|---|---|---|
+| Figure-8 | 10.6 | 10.9 | **2.6** (accept 2.0 to 3.2) | **1.3 / 2.2 / 0.4** |
+| Circle, fade-in 1.5 s | 15.3 | 15.2 | **4.7** | **3.0 / 3.5 / 0.9** |
+| Circle, fade-in 2.5 s ([decisions.md](decisions.md)) | 15.1 | not yet flown | **4.0** (accept 3.2 to 4.8) | **2.5 / 3.1 / 0.7** |
+
+- **The mean sag** goes from −10.3 to **−0.4 mm** on the figure-8, and from −14.6 to **−0.6 mm** on the new circle.
+- **The horizontal error does not improve.** Without compensation the feedback already supplies the missing thrust, late and at the price of a sag. So the total thrust, and with it the sideways push, is nearly the same in both cases.
+- **Hover, the step and the line** change by less than 0.1 mm.
+- **The delay limit and the paired cost of a delay do not change** (0.34 and 0.68 mm on the figure-8 for 10 and 20 ms).
+
+**Result (2026-12-28, after the flights).** Interior RMS in MuJoCo, in mm:
+
+| Flight | Without | With: predicted | With: measured | Measured x / y / z | Mean sag, with |
+|---|---|---|---|---|---|
+| Figure-8 | 10.94 | 2.6 | **2.64** | 1.26 / 2.32 / 0.15 | +0.02 |
+| Circle, fade-in 2.5 s | 15.32 | 4.0 | **4.08** | 2.60 / 3.14 / 0.28 | +0.16 |
+
+The size of the error is as predicted. The small remaining sag is not: −0.4 and −0.6 mm were predicted.
+
+**One prediction failed: the paired cost of a delay does change.** On the figure-8 it rises from 0.34 to 0.39 mm at 10 ms and from 0.71 to 0.80 mm at 20 ms. The claim confused two things. The *loop* is unchanged, and so is the delay limit (checked: identical closed-loop matrix, and +0.20 1/s at 24 ms in MuJoCo, as before). But a delay also acts on the feedforward: $\mathbf u_c$ arrives late too, and that is a new plan-driven error. Two observations support this:
+- On the MPC's own linear plant, where the loop is exactly the same, the cost already differs between the two controllers.
+- Most of the change is sideways. Thrust that arrives late, multiplied by the tilt, gives a sideways force that opposes the delay's own sideways error. It cancels more of it without compensation (0.67 to 0.42 mm in y) than with it (0.67 to 0.59 mm).
+
+So a paired comparison is only valid between flights of the *same* controller. (Diagnostic: `experiments/phase3b_delay_cost.py`.)
+
+---
+
 ## What this entry commits us to, and what is open
 
 **Committed.**
@@ -223,6 +338,7 @@ The oracle improves tracking at every one of the 20 points, removing more than 9
   - The MPC tracks a planned trajectory over its horizon, with full linear-flatness feedforward computed from the plan's analytic derivatives up to fifth order, including the motor-lag inversion.
   - There is no artificial steady state.
   - A correction shifts only position and yaw over the horizon and is never differentiated.
+  - **Added 2026-12-28:** the thrust lost by tilting is compensated from the plan, inside the QP (section 7). It can be switched off.
   - The constant set-point MPC for tracking is kept as an ablation, and baselines share the reference treatment.
 - **The oracle (F-2).**
   - Definition: regularised least squares over the trajectory window, $\lambda = 0.01$ (inverting the loop only where its gain exceeds −20 dB).
@@ -231,7 +347,7 @@ The oracle improves tracking at every one of the 20 points, removing more than 9
   - For delay it is not a time advance but a small, multi-derivative correction, linear in $D$.
   - It is feedforward, so it cannot move a cliff.
   - Its useful preview is about 0.5 s of plan. Without preview, a correction makes tracking worse.
-- **The trajectory law's cliffs** equal entry 06's (implementation b) to within 0.03 ms. They are registered in [decisions.md](decisions.md).
+- **The trajectory law's cliffs** equal entry 06's (implementation b) to within 0.03 ms. They are registered in [decisions.md](decisions.md). **Corrected 2026-12-28: 23.02 ms, 0.213 and 2.79** (section 6).
 
 **Deferred, noted, not forgotten.**
 - The oracle on the nonlinear plant with the constrained QP, and on aggressive trajectories that activate constraints. That is where realizability bites: entry 09.

@@ -21,8 +21,8 @@ rep.check("certified H-inf (Hamiltonian bisection) agrees with the frequency-swe
           gs <= gc * (1 + 1e-9) and gc <= gs * (1 + 1e-5), f"{gs:.6f} vs {gc:.6f}")
 At, Bt, Ct = lti(read="tilt")
 gt = hinf_certified(At, Bt, Ct)
-rep.check("nominal gain from a scaled correction to the read signal = 1.000 (position tracking); to tilt alone 0.504 = 1.76 rad/m (entry 07: 1.75)",
-          abs(gc - 1.0) < 1e-3 and abs(gt - 0.504) < 1e-3 and abs(gt * DEV_RIGID[6] / S_DELTA[0] - 1.76) < 0.01)
+rep.check("gain without mismatch from a scaled correction to the read signal = 1.069; to tilt alone 0.513 = 1.80 rad/m (entry 07: 1.78)",
+          abs(gc - 1.069) < 1e-3 and abs(gt - 0.513) < 1e-3 and abs(gt * DEV_RIGID[6] / S_DELTA[0] - 1.796) < 0.01)
 # window stacking: ||[G; z^-1 G; ...; z^-L G]|| = sqrt(L+1) ||G||  (delays do not change magnitudes)
 n = A.shape[0]
 L = 2
@@ -44,14 +44,17 @@ cg = {c: hinf_certified(*lti(mass_ratio=c[0], drag_scale=c[1], tau_ratio=c[2], D
 worst = max(cg, key=cg.get)
 print("   certified gains:", {f"{k[0]}={k[1]}": round(float(v), 3) for k, v in gam.items()})
 print(f"   worst of 32 combinations: (mass, drag, lag, delay/dt) = {worst}: {cg[worst]:.3f}")
-rep.check("mass and drag change the gain little (1.00-1.10); lag error and delay raise it toward their cliffs "
-          "(lag x0.3: 4.90, x2: 2.62; delay 20 ms: 6.28)",
-          all(1.0 <= gam[("mass_ratio", s)] <= 1.10 for s in (0.8, 0.9, 1.1, 1.2, 1.3))
-          and all(1.0 <= gam[("drag_scale", s)] <= 1.02 for s in (1, 2, 4, 8, 16))
-          and abs(gam[("tau_ratio", 0.3)] - 4.905) < 0.01 and abs(gam[("tau_ratio", 2.0)] - 2.622) < 0.01
-          and abs(gam[("D", 0.02)] - 6.284) < 0.01)
-rep.check("sup over the admissible set: 13.41, at drag x4 + lag x1.5 + 2 dt of delay", worst == (1.0, 4, 1.5, 2) and abs(cg[worst] - 13.41) < 0.01)
+rep.check("mass and drag change the gain little (1.07-1.10); lag error and delay raise it toward their cliffs "
+          "(lag x0.3: 6.54, x2: 2.79; delay 20 ms: 9.43)",
+          all(1.069 <= gam[("mass_ratio", s)] <= 1.10 for s in (0.8, 0.9, 1.1, 1.2, 1.3))
+          and all(1.069 <= gam[("drag_scale", s)] <= 1.08 for s in (1, 2, 4, 8, 16))
+          and abs(gam[("tau_ratio", 0.3)] - 6.536) < 0.01 and abs(gam[("tau_ratio", 2.0)] - 2.785) < 0.01
+          and abs(gam[("D", 0.02)] - 9.435) < 0.01)
+rep.check("sup over the admissible set: 16.58, at drag x4 + lag x1.5 + 2 dt of delay", worst == (1.0, 4, 1.5, 2) and abs(cg[worst] - 16.58) < 0.01)
 GBAR = cg[worst]
+g_old = {n: hinf_certified(*lti(I=P.I_diag, **mm)) for n, mm in (("nominal", {}), ("delay", dict(D=0.02)), ("worst", dict(drag_scale=4, tau_ratio=1.5, D=0.02)))}
+rep.check("superseded values (plant analysed with the diagonal inertia): 1.000 nominal, 6.28 at 20 ms, 13.41 at the worst combination",
+          abs(g_old["nominal"] - 1) < 1e-3 and abs(g_old["delay"] - 6.284) < 0.01 and abs(g_old["worst"] - 13.41) < 0.01)
 
 # ---------------------------------------------------------------- 3. validity and conservatism of the small-gain bound
 cons = {}
@@ -61,13 +64,16 @@ for name, mm in (("nominal", dict()), ("delay 20 ms", dict(D=0.02)), ("worst", d
     _, wp = hinf_sweep(A, B, C)
     U_, s_, Vh = np.linalg.svd(freq_resp(A, B, C, wp))
     if name == "nominal":
-        # The gain is 1 at every frequency and in every input direction, so the peak frequency and the singular vectors
-        # are chosen by rounding. Use a fixed low frequency and each input in turn instead.
+        # Two candidates: a slow correction along each input in turn (the gain there is 1), and the peak of the gain.
+        # With the diagonal inertia the gain was 1 at every frequency and direction, so there was no peak to use.
         sig = np.array([np.linalg.svd(freq_resp(A, B, C, w), compute_uv=False) for w in np.linspace(1e-4, np.pi / DT, 400)])
         G0 = np.real(freq_resp(A, B, C, 1e-4))
         pairs = [(G0[:, j], np.eye(4)[j]) for j in range(4)]
+        sig_old = np.array([np.linalg.svd(freq_resp(*lti(I=P.I_diag), w), compute_uv=False) for w in np.linspace(1e-4, np.pi / DT, 400)])
     else:
-        pairs = [(np.real(np.exp(1j * ph) * U_[:, 0]), np.real(np.exp(1j * ph) * Vh[0].conj())) for ph in np.linspace(0, np.pi, 24)]
+        pairs = []
+    if True:
+        pairs += [(np.real(np.exp(1j * ph) * U_[:, 0]), np.real(np.exp(1j * ph) * Vh[0].conj())) for ph in np.linspace(0, np.pi, 24)]
     a_pair = []
     for u, v in pairs:
         if min(np.linalg.norm(u), np.linalg.norm(v)) < 1e-9:
@@ -76,7 +82,7 @@ for name, mm in (("nominal", dict()), ("delay 20 ms", dict(D=0.02)), ("worst", d
         a_pair.append(min(first_crossing(lambda al: A + al * B @ (sg * K) @ C, hi=200) for sg in (1, -1)))
     a_rank1 = min(a_pair)
     if name == "nominal":
-        a_nominal = np.array(a_pair) * g
+        a_nominal, a_peak = np.array(a_pair[:4]), min(a_pair[4:]) * g
     Kt = np.zeros((4, 16)); Kt[0, 7] = 1; Kt[1, 6] = -1; Kt /= np.linalg.norm(Kt, 2)
     a_tilt = min(first_crossing(lambda al: A + al * B @ (s * Kt) @ C, hi=200) for s in (1, -1))
     a_rand = []
@@ -87,13 +93,15 @@ for name, mm in (("nominal", dict()), ("delay 20 ms", dict(D=0.02)), ("worst", d
     print(f"   {name:12s} 1/gamma {1/g:.3f}; exact boundary: worst rank-one {a_rank1:.3f}, tilt {a_tilt:.3f}, random min {min(a_rand):.3f} median {np.median(a_rand):.3f}")
 rep.check("small-gain is valid: every exact stability boundary for unit-norm linear corrections lies at or above 1/gamma",
           all(min(v[1:4]) >= (1 / v[0]) * (1 - 1e-4) for v in cons.values()))
-rep.check("nominal: all four singular values of the scaled gain are 1 at every frequency (to 1e-9): no unique worst direction",
-          np.abs(sig - 1).max() < 1e-9, f"largest deviation {np.abs(sig - 1).max():.0e}")
-rep.check("nominal: the small-gain bound is tight: boundary / (1/gamma) = 1.00 for each input (x, y, z, yaw) at 1e-4 rad/s",
-          np.abs(a_nominal - 1).max() < 1e-3, ", ".join(f"{a:.5f}" for a in a_nominal))
-rep.check("and not loose for the worst direction elsewhere: worst rank-one boundary / (1/gamma) = 2.9 (delay 20 ms), 1.9 (worst set point)",
-          abs(cons["delay 20 ms"][1] * cons["delay 20 ms"][0] - 2.92) < 0.05
-          and abs(cons["worst"][1] * cons["worst"][0] - 1.92) < 0.05)
+rep.check("no mismatch: the scaled gain is NOT 1 in every direction any more: its singular values lie between 0.932 and 1.069 over frequency",
+          abs(sig.min() - 0.932) < 1e-3 and abs(sig.max() - 1.069) < 1e-3 and np.abs(sig_old - 1).max() < 1e-9,
+          f"{sig.min():.4f} to {sig.max():.4f}; with the diagonal inertia 1 to {np.abs(sig_old - 1).max():.0e}")
+rep.check("no mismatch: the exact boundary is 1.000 for a slow correction along each input (x, y, z, yaw); the bound 1/gamma = 0.935 is 7 % below it, 12 % at the peak",
+          np.abs(a_nominal - 1).max() < 1e-3 and abs(1 / cons["nominal"][0] - 0.935) < 1e-3 and abs(a_peak - 1.12) < 0.01,
+          ", ".join(f"{a:.5f}" for a in a_nominal) + f"; peak {a_peak:.3f}")
+rep.check("and not loose for the worst direction elsewhere: worst rank-one boundary / (1/gamma) = 2.9 (delay 20 ms), 2.2 (worst set point)",
+          abs(cons["delay 20 ms"][1] * cons["delay 20 ms"][0] - 2.89) < 0.05
+          and abs(cons["worst"][1] * cons["worst"][0] - 2.18) < 0.05)
 
 # ---------------------------------------------------------------- 4. certified Lipschitz constant of a network
 def mlp(sizes):
@@ -225,8 +233,8 @@ A, B, C = lti()
 E = np.zeros((1, 16)); E[0, 0] = 0.2
 K = np.zeros((4, 1)); K[0, 0] = 2.5
 f, e, bf, be = gain_form(A, B, C, E, K)
-rep.check("gain form is sharp: with E = 0.2 x and g_E k = 0.5 the gains reach their bounds, 0.400 (filtered) and 2.000 (full)",
-          abs(f - 0.4) < 1e-3 and abs(e - 2.0) < 1e-3 and abs(f / bf - 1) < 1e-3 and abs(e / be - 1) < 1e-3, f"{f:.4f}, {e:.4f}")
+rep.check("gain form: with E = 0.2 x and g_E k = 0.5 the filtered gain reaches its bound, 0.400; the full gain is 2.000 against a bound of 2.139",
+          abs(f - 0.4) < 1e-3 and abs(e - 2.0) < 1e-3 and abs(f / bf - 1) < 1e-3 and abs(be - 2.139) < 2e-3, f"{f:.4f}, {e:.4f}, bound {be:.4f}")
 rep.check("the filtered bound does NOT bound the full deviation: exceeded 5.0 times in that case", abs(e / bf - 5.0) < 0.01, f"{e/bf:.3f}")
 
 raise SystemExit(rep.finish())

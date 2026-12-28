@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from src import params as P
-from src.linear_model import NX
+from src.linear_model import I_DIAG, NX, lift_compensation
 from src.loop_analysis import delay_margin, feedback_gain, growth_rate, spectral_radius, closed_loop_matrix
 from src.nominal_mpc import MpcDesign, NominalMPC, heading_split, to_heading_frame
 from src.plans import Figure8, Hover
@@ -23,7 +23,8 @@ import realiz09  # noqa: E402
 import ref08  # noqa: E402
 
 SEED = 20261228
-MPC = NominalMPC()
+MPC = NominalMPC(MpcDesign(lift_compensation=False))          # the controller of entry 08, section 2
+LIFT = NominalMPC()                                            # with lift compensation (entry 08, section 7)
 STATE_SCALE = np.r_[[0.5] * 3, [1.0] * 3, [0.3] * 3, [3.0] * 3, [0.02] * 4]
 
 
@@ -49,6 +50,7 @@ def test_design_constants_are_the_notebooks():
     assert abs(d.du_max - mpc06.DU_MAX) < 1e-17 and (MPC.u_min, MPC.u_max) == (mpc06.U_MIN, mpc06.U_MAX)
     assert np.allclose(MPC.Q, mpc06.Q, rtol=1e-15) and np.allclose(MPC.R, mpc06.R, rtol=1e-15)
     assert np.abs(feedback_gain(MPC) - mpc06.K).max() < 1e-11
+    assert d.lift_compensation is False and MpcDesign().lift_compensation is True
 
 
 def test_unconstrained_first_command_matches_ref08():
@@ -99,11 +101,19 @@ def test_control_reproduces_the_notebook_loop_from_a_measured_state():
 
 
 def test_cliffs_are_the_notebooks():
-    """Entry 08: delay 24.6 ms; stable for a true motor time constant between 0.186 and 2.86 times the modelled one."""
-    assert abs(delay_margin(MPC) - 0.02459) < 1e-5
-    assert abs(spectral_radius(closed_loop_matrix(MPC)) - 0.9582) < 1e-4
-    rate = lambda s: growth_rate(MPC, tau=s * P.tau_m)
-    assert rate(0.185) > 0 > rate(0.188) and rate(2.85) < 0 < rate(2.86)
+    """Entry 08, section 6: delay 23.02 ms; stable for a true motor time constant between 0.213 and 2.79 times the
+    modelled one. With the diagonal inertia, the values superseded on 2026-12-28: 24.59 ms, 0.186 and 2.86."""
+    assert abs(delay_margin(MPC) - 0.02302) < 1e-5 and abs(delay_margin(MPC, I=I_DIAG) - 0.02459) < 1e-5
+    assert abs(spectral_radius(closed_loop_matrix(MPC)) - 0.9588) < 1e-4
+    rate = lambda s, **plant: growth_rate(MPC, tau=s * P.tau_m, **plant)
+    assert rate(0.212) > 0 > rate(0.214) and rate(2.79) < 0 < rate(2.80)
+    assert rate(0.185, I=I_DIAG) > 0 > rate(0.188, I=I_DIAG) and rate(2.85, I=I_DIAG) < 0 < rate(2.86, I=I_DIAG)
+
+
+def test_simulator_shift_is_separate():
+    """Entry 06, section 12: the simulator steps cross later than the continuous plant, by about half a step."""
+    rate = lambda D, h: growth_rate(MPC, D, sim_h=h)
+    assert rate(0.023, 0.001) < 0 < rate(0.024, 0.001) and rate(0.023, 0.0005) < 0 < rate(0.0235, 0.0005)
 
 
 # --- optimality and limits ----------------------------------------------------------------------------------------
@@ -118,13 +128,86 @@ def test_kkt_and_limits(dt, horizon):
         s = rng.choice([0.05, 0.3, 1.0, 3.0])
         x0, u_prev = rng.normal(size=NX) * STATE_SCALE * s, rng.uniform(mpc.u_min, mpc.u_max, 4)
         window = plan.flat(mpc.window_times(rng.uniform(0, 6)))
-        sol = mpc.solve(x0, u_prev, window)
+        u_c = rng.choice([0, 1, 5]) * lift_compensation(window)[1][:horizon]      # none, as planned, and far too large
+        sol = mpc.solve(x0, u_prev, window, u_c)
         assert sol.status == 1
-        worst = np.maximum(worst, mpc.kkt_residuals(sol, x0, u_prev, window))
+        worst = np.maximum(worst, mpc.kkt_residuals(sol, x0, u_prev, window, u_c))
         assert sol.U.min() > mpc.u_min - 1e-9 and sol.U.max() < mpc.u_max + 1e-9
         assert np.abs(np.diff(np.vstack([u_prev, sol.U]), axis=0)).max() < mpc.design.du_max + 1e-9
     print("primal, stationarity, complementarity, wrong-side multiplier:", worst)
     assert worst[0] < 1e-8 and worst[1] < 1e-8 and worst[2] < 1e-7 and worst[3] == 0
+
+
+# --- lift compensation (entry 08, section 7) ----------------------------------------------------------------------
+
+def test_lift_formula():
+    """dT = m(|a + g e3| - a_z - g): zero without horizontal acceleration, never negative; the rate is its derivative;
+    equal to the notebook's; independent of the heading."""
+    plan, t = Figure8(0.28, 3.0, 1.5), np.linspace(0, 6, 601)
+    f_c, u_c = lift_compensation(plan.flat(t))
+    rate = (u_c - f_c) / P.tau_m
+    fine = lambda s: lift_compensation(plan.flat(t + s))[0]
+    assert f_c.min() >= 0 and np.abs((fine(1e-5) - fine(-1e-5)) / 2e-5 - rate).max() < 1e-6 * np.abs(rate).max()
+    a = np.array([2.0, -1.0, 0.7])
+    flat = np.zeros((6, 4)); flat[2, :3] = a
+    assert abs(4 * lift_compensation(flat)[0] - P.m * (np.linalg.norm(a + [0, 0, P.g]) - a[2] - P.g)) < 1e-16
+    flat[2, :2] = 0
+    assert lift_compensation(flat) == (0.0, 0.0) and lift_compensation(Hover().flat(0.0))[1][0] == 0.0
+    D = ref08.traj_fig8()
+    assert np.abs(lift_compensation(np.moveaxis(D, 1, 0))[1] - ref08.lift_command(D)[:, 0]).max() < 1e-16
+    assert np.abs(lift_compensation(to_heading_frame(plan.flat(t), 0.8))[1] - u_c).max() < 1e-16
+
+
+def test_lift_matches_the_notebook_qp():
+    qp, active = realiz09.TrajQP(), 0
+    for x0, u_prev, window in cases(100, [0.05, 0.3, 1.0]):
+        u_c = lift_compensation(window.reshape(21, 6, 4))[1][:20]
+        z, flag = qp.solve(x0, u_prev, window, np.repeat(u_c, 4))
+        sol = LIFT.solve(x0, u_prev, window, u_c)
+        assert flag == sol.status == 1 and np.abs(z[:80] + np.repeat(u_c, 4) - sol.U.reshape(-1)).max() < 1e-12
+        active += any(sol.active.values())
+    assert active > 50
+
+
+def test_lift_leaves_the_feedback_unchanged():
+    """The response of the command to a change of the state is that of the uncompensated MPC, and so is the delay limit."""
+    assert np.array_equal(feedback_gain(LIFT), feedback_gain(MPC))
+    assert np.array_equal(closed_loop_matrix(LIFT, 0.013), closed_loop_matrix(MPC, 0.013))
+    assert delay_margin(LIFT) == delay_margin(MPC)
+    plan, rng = Figure8(0.28, 3.0, 1.5), np.random.default_rng(SEED)
+    nominal = hover_state(plan.flat(2.0)[0, 0, :3])
+    flat = plan.flat(2.0)[0]
+    nominal[3:6] = flat[1, :3]
+    tilt = np.array([-flat[2, 1], flat[2, 0], 0.0]) / P.g               # on the plan, so that no constraint is active
+    angle = np.linalg.norm(tilt)
+    nominal[QUAT] = np.r_[np.cos(angle / 2), np.sin(angle / 2) * tilt / angle]
+    nominal[10:12] = np.array([-flat[3, 1], flat[3, 0]]) / P.g
+    for _ in range(20):
+        moved = nominal.copy()
+        moved[:6] += rng.normal(size=6) * 2e-3; moved[10:13] += rng.normal(size=3) * 1e-2
+        change = []
+        for mpc in (MPC, LIFT):
+            pair = []
+            for x in (nominal, moved):
+                mpc.reset()
+                command, sol = mpc.control(x, 2.0, plan)
+                assert not any(sol.active.values())
+                pair.append(command)
+            change.append(pair[1] - pair[0])
+        assert np.abs(change[0] - change[1]).max() < 1e-13 and np.abs(change[0]).max() > 1e-5
+    MPC.reset(); LIFT.reset()
+
+
+def test_lift_ignores_the_correction():
+    """The compensation comes from the plan before the correction is added."""
+    plan, x, seen = Figure8(0.28, 3.0, 1.5), hover_state((0.0, 0.0, 1.0)), []
+    mpc = NominalMPC()
+    solve = mpc.solve
+    mpc.solve = lambda x0, u, w, u_c: seen.append(np.array(u_c)) or solve(x0, u, w, u_c)
+    for correction in (None, np.array([0.02, -0.01, 0.03, 0.1]), np.random.default_rng(SEED).normal(size=(21, 4)) * 0.01):
+        mpc.reset()
+        mpc.control(x, 1.0, plan, correction)
+    assert np.array_equal(seen[0], seen[1]) and np.array_equal(seen[0], seen[2]) and seen[0].max() > 1e-3
 
 
 # --- frames and the correction ------------------------------------------------------------------------------------
@@ -162,7 +245,7 @@ def test_correction_only_shifts_position_and_yaw():
     plan, seen = Figure8(0.28, 3.0, 1.5), []
     mpc = NominalMPC()
     solve = mpc.solve
-    mpc.solve = lambda x0, u, w: seen.append(np.array(w)) or solve(x0, u, w)
+    mpc.solve = lambda x0, u, w, u_c: seen.append(np.array(w)) or solve(x0, u, w, u_c)
     x = hover_state((0.0, 0.0, 1.0))
     shift = np.array([0.02, -0.01, 0.03, 0.1])
     rough = np.random.default_rng(SEED).normal(size=(21, 4)) * 0.01

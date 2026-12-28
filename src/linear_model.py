@@ -62,3 +62,17 @@ def flatness_maps():
         wrench[3, col(2 + order, PSI)] = Izz
     Ex[12:16] = Minv @ W
     return Ex, Minv @ (W + P.tau_m * Wdot)
+
+
+def lift_compensation(flat):
+    """(f_c, u_c) per rotor [N] from plan samples (..., 6, 4): the thrust that tilting costs (entry 08, section 7).
+
+    Missing thrust  dT = m (|a + g e3| - (a_z + g)) >= 0, with a the PLANNED acceleration. f_c = dT / 4 is delivered,
+    u_c = (dT + tau_m dT') / 4 is the command that delivers it through the motor lag. dT' comes from the planned jerk.
+    """
+    a, jerk = flat[..., 2, :3], flat[..., 3, :3]
+    b = a + np.array([0.0, 0.0, P.g])
+    n = np.linalg.norm(b, axis=-1)
+    dT = P.m * (n - b[..., 2])
+    dT_rate = P.m * (np.sum(b * jerk, axis=-1) / n - jerk[..., 2])
+    return dT / 4, (dT + P.tau_m * dT_rate) / 4
