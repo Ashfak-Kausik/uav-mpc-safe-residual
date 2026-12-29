@@ -1,0 +1,330 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 760" width="1180" height="760" font-family="system-ui, sans-serif">
+<rect width="1180" height="760" fill="#ffffff"/>
+<text x="24.0" y="28.0" font-size="17" fill="#191919" text-anchor="start" font-weight="600">A constant shift removes mass and offset on the figure-8; drag, lag and delay need the oracle</text>
+<text x="24.0" y="49.0" font-size="12.5" fill="#666666" text-anchor="start" font-weight="400">Position error left with each correction, one row per fault severity. Left is better. Interior RMS, MuJoCo at 1 ms. Below 0.004 mm a mark is drawn at 0.004.</text>
+<text x="408.0" y="748.0" font-size="13" fill="#191919" text-anchor="middle" font-weight="400">position error, interior RMS (mm, log scale)</text>
+<line x1="168.0" y1="706.0" x2="648.0" y2="706.0" stroke="#8a8a8a" stroke-width="1.0"/>
+<text x="214.8" y="725.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0.01</text>
+<text x="304.2" y="725.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0.1</text>
+<text x="393.6" y="725.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">1</text>
+<text x="483.0" y="725.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">10</text>
+<text x="572.4" y="725.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">100</text>
+<line x1="214.8" y1="116.0" x2="214.8" y2="706.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<line x1="304.2" y1="116.0" x2="304.2" y2="706.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<line x1="393.6" y1="116.0" x2="393.6" y2="706.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<line x1="483.0" y1="116.0" x2="483.0" y2="706.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<line x1="572.4" y1="116.0" x2="572.4" y2="706.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="168.0" y="104.0" font-size="13.5" fill="#191919" text-anchor="start" font-weight="600">Figure-8 (a gentle flight)</text>
+<line x1="287.4" y1="116.0" x2="287.4" y2="706.0" stroke="#666666" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="291.4" y="701.0" font-size="11" fill="#666666" text-anchor="start" font-weight="400">no-fault floor 0.065</text>
+<line x1="319.9" y1="129.9" x2="575.1" y2="129.9" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="133.9" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">mass ×0.8</text>
+<circle cx="575.1" cy="129.9" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>mass x0.8, no correction: 107 mm</title></circle>
+<rect x="367.9" y="125.4" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>mass x0.8, best constant shift: 0.58 mm</title></rect>
+<polygon points="396.0,124.1 401.8,129.9 396.0,135.8 390.1,129.9" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x0.8, oracle: 1.06 mm</title></polygon>
+<polygon points="319.9,124.5 325.1,134.0 314.7,134.0" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>mass x0.8, iterated oracle: 0.15 mm</title></polygon>
+<line x1="301.0" y1="149.8" x2="548.2" y2="149.8" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="153.8" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">mass ×0.9</text>
+<circle cx="548.2" cy="149.8" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>mass x0.9, no correction: 53.6 mm</title></circle>
+<rect x="340.4" y="145.3" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>mass x0.9, best constant shift: 0.29 mm</title></rect>
+<polygon points="368.8,143.9 374.7,149.8 368.8,155.6 363.0,149.8" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x0.9, oracle: 0.53 mm</title></polygon>
+<polygon points="301.0,144.4 306.2,153.8 295.9,153.8" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>mass x0.9, iterated oracle: 0.092 mm</title></polygon>
+<line x1="298.7" y1="169.6" x2="548.2" y2="169.6" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="173.6" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">mass ×1.1</text>
+<circle cx="548.2" cy="169.6" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>mass x1.1, no correction: 53.6 mm</title></circle>
+<rect x="334.9" y="165.1" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>mass x1.1, best constant shift: 0.25 mm</title></rect>
+<polygon points="369.3,163.8 375.1,169.6 369.3,175.5 363.4,169.6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x1.1, oracle: 0.53 mm</title></polygon>
+<polygon points="298.7,164.2 303.9,173.7 293.5,173.7" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>mass x1.1, iterated oracle: 0.087 mm</title></polygon>
+<line x1="325.8" y1="189.5" x2="575.1" y2="189.5" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="193.5" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">mass ×1.2</text>
+<circle cx="575.1" cy="189.5" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>mass x1.2, no correction: 107 mm</title></circle>
+<rect x="359.1" y="185.0" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>mass x1.2, best constant shift: 0.46 mm</title></rect>
+<polygon points="396.0,183.7 401.9,189.5 396.0,195.4 390.2,189.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x1.2, oracle: 1.06 mm</title></polygon>
+<polygon points="325.8,184.1 330.9,193.6 320.6,193.6" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>mass x1.2, iterated oracle: 0.17 mm</title></polygon>
+<line x1="337.6" y1="209.4" x2="590.9" y2="209.4" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="213.4" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">mass ×1.3</text>
+<circle cx="590.9" cy="209.4" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>mass x1.3, no correction: 161 mm</title></circle>
+<rect x="372.7" y="204.9" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>mass x1.3, best constant shift: 0.66 mm</title></rect>
+<polygon points="411.6,203.5 417.5,209.4 411.6,215.2 405.8,209.4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x1.3, oracle: 1.59 mm</title></polygon>
+<polygon points="337.6,204.0 342.8,213.4 332.5,213.4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>mass x1.3, iterated oracle: 0.24 mm</title></polygon>
+<line x1="248.5" y1="241.2" x2="486.7" y2="241.2" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="245.2" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">drag ×1</text>
+<circle cx="486.7" cy="241.2" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>drag x1, no correction: 11.0 mm</title></circle>
+<rect x="481.9" y="236.7" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>drag x1, best constant shift: 10.9 mm</title></rect>
+<polygon points="362.2,235.3 368.1,241.2 362.2,247.0 356.4,241.2" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x1, oracle: 0.45 mm</title></polygon>
+<polygon points="248.5,235.8 253.7,245.2 243.3,245.2" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>drag x1, iterated oracle: 0.024 mm</title></polygon>
+<line x1="273.6" y1="261.0" x2="511.9" y2="261.0" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="265.0" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">drag ×2</text>
+<circle cx="511.9" cy="261.0" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>drag x2, no correction: 21.0 mm</title></circle>
+<rect x="507.1" y="256.5" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>drag x2, best constant shift: 20.9 mm</title></rect>
+<polygon points="389.4,255.2 395.2,261.0 389.4,266.9 383.5,261.0" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x2, oracle: 0.90 mm</title></polygon>
+<polygon points="273.6,255.6 278.7,265.1 268.4,265.1" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>drag x2, iterated oracle: 0.045 mm</title></polygon>
+<line x1="293.7" y1="280.9" x2="535.5" y2="280.9" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="284.9" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">drag ×4</text>
+<circle cx="535.5" cy="280.9" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>drag x4, no correction: 38.7 mm</title></circle>
+<rect x="530.8" y="276.4" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>drag x4, best constant shift: 38.4 mm</title></rect>
+<polygon points="420.0,275.0 425.9,280.9 420.0,286.7 414.2,280.9" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x4, oracle: 1.98 mm</title></polygon>
+<polygon points="293.7,275.5 298.9,284.9 288.5,284.9" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>drag x4, iterated oracle: 0.076 mm</title></polygon>
+<line x1="304.7" y1="300.7" x2="556.6" y2="300.7" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="304.7" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">drag ×8</text>
+<circle cx="556.6" cy="300.7" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>drag x8, no correction: 66.5 mm</title></circle>
+<rect x="552.0" y="296.2" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>drag x8, best constant shift: 66.3 mm</title></rect>
+<polygon points="459.2,294.9 465.1,300.7 459.2,306.6 453.4,300.7" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x8, oracle: 5.42 mm</title></polygon>
+<polygon points="304.7,295.3 309.9,304.8 299.5,304.8" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>drag x8, iterated oracle: 0.10 mm</title></polygon>
+<line x1="311.0" y1="320.6" x2="573.9" y2="320.6" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="324.6" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">drag ×16</text>
+<circle cx="573.9" cy="320.6" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>drag x16, no correction: 104 mm</title></circle>
+<rect x="569.3" y="316.1" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>drag x16, best constant shift: 104 mm</title></rect>
+<polygon points="506.4,314.8 512.2,320.6 506.4,326.5 500.5,320.6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x16, oracle: 18.3 mm</title></polygon>
+<polygon points="311.0,315.2 316.2,324.7 305.8,324.7" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>drag x16, iterated oracle: 0.12 mm</title></polygon>
+<line x1="218.6" y1="352.4" x2="411.9" y2="352.4" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="356.4" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">lag ×0.3</text>
+<circle cx="411.9" cy="352.4" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>lag x0.3, no correction: 1.60 mm</title></circle>
+<rect x="406.8" y="347.9" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>lag x0.3, best constant shift: 1.58 mm</title></rect>
+<polygon points="304.1,346.5 309.9,352.4 304.1,358.2 298.2,352.4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x0.3, oracle: 0.10 mm</title></polygon>
+<polygon points="218.6,347.0 223.7,356.4 213.4,356.4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>lag x0.3, iterated oracle: 0.011 mm</title></polygon>
+<line x1="202.7" y1="372.3" x2="398.3" y2="372.3" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="376.3" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">lag ×0.5</text>
+<circle cx="398.3" cy="372.3" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>lag x0.5, no correction: 1.13 mm</title></circle>
+<rect x="393.2" y="367.8" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>lag x0.5, best constant shift: 1.11 mm</title></rect>
+<polygon points="290.7,366.4 296.6,372.3 290.7,378.1 284.9,372.3" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x0.5, oracle: 0.071 mm</title></polygon>
+<polygon points="202.7,366.9 207.8,376.3 197.5,376.3" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>lag x0.5, iterated oracle: 0.007 mm</title></polygon>
+<line x1="179.7" y1="392.1" x2="377.7" y2="392.1" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="396.1" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">lag ×0.7</text>
+<circle cx="377.7" cy="392.1" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>lag x0.7, no correction: 0.66 mm</title></circle>
+<rect x="372.6" y="387.6" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>lag x0.7, best constant shift: 0.65 mm</title></rect>
+<polygon points="273.2,386.3 279.0,392.1 273.2,398.0 267.3,392.1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x0.7, oracle: 0.045 mm</title></polygon>
+<polygon points="179.7,386.7 184.9,396.2 174.6,396.2" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>lag x0.7, iterated oracle: 0.004 mm</title></polygon>
+<line x1="179.2" y1="412.0" x2="378.0" y2="412.0" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="416.0" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">lag ×1.3</text>
+<circle cx="378.0" cy="412.0" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>lag x1.3, no correction: 0.67 mm</title></circle>
+<rect x="372.9" y="407.5" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>lag x1.3, best constant shift: 0.66 mm</title></rect>
+<polygon points="261.2,406.1 267.0,412.0 261.2,417.8 255.3,412.0" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x1.3, oracle: 0.033 mm</title></polygon>
+<polygon points="179.2,406.6 184.3,416.0 174.0,416.0" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>lag x1.3, iterated oracle: 0.004 mm</title></polygon>
+<line x1="194.2" y1="431.9" x2="396.5" y2="431.9" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="435.9" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">lag ×1.5</text>
+<circle cx="396.5" cy="431.9" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>lag x1.5, no correction: 1.08 mm</title></circle>
+<rect x="391.4" y="427.4" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>lag x1.5, best constant shift: 1.06 mm</title></rect>
+<polygon points="279.9,426.0 285.7,431.9 279.9,437.7 274.0,431.9" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x1.5, oracle: 0.054 mm</title></polygon>
+<polygon points="194.2,426.5 199.4,435.9 189.0,435.9" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>lag x1.5, iterated oracle: 0.006 mm</title></polygon>
+<line x1="234.5" y1="451.7" x2="421.6" y2="451.7" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="455.7" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">lag ×2</text>
+<circle cx="421.6" cy="451.7" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>lag x2, no correction: 2.06 mm</title></circle>
+<rect x="416.4" y="447.2" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>lag x2, best constant shift: 2.02 mm</title></rect>
+<polygon points="308.1,445.9 313.9,451.7 308.1,457.6 302.2,451.7" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x2, oracle: 0.11 mm</title></polygon>
+<polygon points="234.5,446.3 239.6,455.8 229.3,455.8" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>lag x2, iterated oracle: 0.017 mm</title></polygon>
+<line x1="179.2" y1="483.5" x2="334.4" y2="483.5" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="487.5" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">delay 5 ms</text>
+<circle cx="334.4" cy="483.5" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>delay 5 ms, no correction: 0.22 mm</title></circle>
+<rect x="329.4" y="479.0" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>delay 5 ms, best constant shift: 0.21 mm</title></rect>
+<polygon points="232.3,477.7 238.1,483.5 232.3,489.4 226.4,483.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>delay 5 ms, oracle: 0.016 mm</title></polygon>
+<polygon points="179.2,478.1 184.3,487.6 174.0,487.6" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>delay 5 ms, iterated oracle: 0.001 mm</title></polygon>
+<line x1="179.2" y1="503.4" x2="358.9" y2="503.4" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="507.4" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">delay 10 ms</text>
+<circle cx="358.9" cy="503.4" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>delay 10 ms, no correction: 0.41 mm</title></circle>
+<rect x="353.8" y="498.9" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>delay 10 ms, best constant shift: 0.40 mm</title></rect>
+<polygon points="240.1,497.5 246.0,503.4 240.1,509.2 234.3,503.4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>delay 10 ms, oracle: 0.019 mm</title></polygon>
+<polygon points="179.2,498.0 184.3,507.4 174.0,507.4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>delay 10 ms, iterated oracle: 0.002 mm</title></polygon>
+<line x1="179.2" y1="523.2" x2="374.3" y2="523.2" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="527.2" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">delay 15 ms</text>
+<circle cx="374.3" cy="523.2" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>delay 15 ms, no correction: 0.61 mm</title></circle>
+<rect x="369.2" y="518.7" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>delay 15 ms, best constant shift: 0.60 mm</title></rect>
+<polygon points="251.1,517.4 256.9,523.2 251.1,529.1 245.2,523.2" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>delay 15 ms, oracle: 0.025 mm</title></polygon>
+<polygon points="179.2,517.8 184.3,527.3 174.0,527.3" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>delay 15 ms, iterated oracle: 0.004 mm</title></polygon>
+<line x1="187.4" y1="543.1" x2="385.5" y2="543.1" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="547.1" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">delay 20 ms</text>
+<circle cx="385.5" cy="543.1" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>delay 20 ms, no correction: 0.81 mm</title></circle>
+<rect x="380.4" y="538.6" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>delay 20 ms, best constant shift: 0.80 mm</title></rect>
+<polygon points="261.2,537.3 267.0,543.1 261.2,549.0 255.3,543.1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>delay 20 ms, oracle: 0.033 mm</title></polygon>
+<polygon points="187.4,537.7 192.5,547.2 182.2,547.2" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>delay 20 ms, iterated oracle: 0.005 mm</title></polygon>
+<line x1="285.0" y1="574.9" x2="528.6" y2="574.9" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="578.9" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">offset 0.5 mm</text>
+<circle cx="528.6" cy="574.9" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>offset 0.5 mm, no correction: 32.3 mm</title></circle>
+<rect x="312.7" y="570.4" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>offset 0.5 mm, best constant shift: 0.14 mm</title></rect>
+<polygon points="349.9,569.0 355.8,574.9 349.9,580.7 344.1,574.9" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 0.5 mm, oracle: 0.32 mm</title></polygon>
+<polygon points="285.0,569.5 290.2,578.9 279.8,578.9" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>offset 0.5 mm, iterated oracle: 0.061 mm</title></polygon>
+<line x1="313.0" y1="594.8" x2="555.5" y2="594.8" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="598.8" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">offset 1 mm</text>
+<circle cx="555.5" cy="594.8" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>offset 1 mm, no correction: 64.7 mm</title></circle>
+<rect x="337.0" y="590.3" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>offset 1 mm, best constant shift: 0.26 mm</title></rect>
+<polygon points="376.9,588.9 382.7,594.8 376.9,600.6 371.0,594.8" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 1 mm, oracle: 0.65 mm</title></polygon>
+<polygon points="313.0,589.4 318.2,598.8 307.8,598.8" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>offset 1 mm, iterated oracle: 0.13 mm</title></polygon>
+<line x1="340.1" y1="614.6" x2="582.4" y2="614.6" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="618.6" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">offset 2 mm</text>
+<circle cx="582.4" cy="614.6" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>offset 2 mm, no correction: 129 mm</title></circle>
+<rect x="363.2" y="610.1" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>offset 2 mm, best constant shift: 0.51 mm</title></rect>
+<polygon points="403.9,608.8 409.7,614.6 403.9,620.5 398.0,614.6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 2 mm, oracle: 1.30 mm</title></polygon>
+<polygon points="340.1,609.2 345.3,618.7 334.9,618.7" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>offset 2 mm, iterated oracle: 0.25 mm</title></polygon>
+<line x1="353.3" y1="634.5" x2="598.3" y2="634.5" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="638.5" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">offset 3 mm</text>
+<circle cx="598.3" cy="634.5" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>offset 3 mm, no correction: 194 mm</title></circle>
+<rect x="400.8" y="630.0" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>offset 3 mm, best constant shift: 1.35 mm</title></rect>
+<polygon points="427.4,628.6 433.3,634.5 427.4,640.3 421.6,634.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 3 mm, oracle: 2.39 mm</title></polygon>
+<polygon points="353.3,629.1 358.5,638.5 348.2,638.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>offset 3 mm, iterated oracle: 0.35 mm</title></polygon>
+<line x1="316.3" y1="654.4" x2="555.6" y2="654.4" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="658.4" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">offset 1 mm diagonal</text>
+<circle cx="555.6" cy="654.4" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>offset 1 mm diagonal, no correction: 64.8 mm</title></circle>
+<rect x="338.5" y="649.9" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>offset 1 mm diagonal, best constant shift: 0.27 mm</title></rect>
+<polygon points="378.2,648.5 384.1,654.4 378.2,660.2 372.4,654.4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 1 mm diagonal, oracle: 0.67 mm</title></polygon>
+<polygon points="316.3,649.0 321.5,658.4 311.1,658.4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>offset 1 mm diagonal, iterated oracle: 0.14 mm</title></polygon>
+<line x1="337.3" y1="674.2" x2="582.5" y2="674.2" stroke="#d0d0d0" stroke-width="1.5"/>
+<text x="160.0" y="678.2" font-size="11.5" fill="#191919" text-anchor="end" font-weight="400">offset 2 mm diagonal</text>
+<circle cx="582.5" cy="674.2" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>offset 2 mm diagonal, no correction: 130 mm</title></circle>
+<rect x="364.7" y="669.7" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>offset 2 mm diagonal, best constant shift: 0.53 mm</title></rect>
+<polygon points="405.1,668.4 410.9,674.2 405.1,680.1 399.2,674.2" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 2 mm diagonal, oracle: 1.34 mm</title></polygon>
+<polygon points="337.3,668.8 342.4,678.3 332.1,678.3" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>offset 2 mm diagonal, iterated oracle: 0.23 mm</title></polygon>
+<circle cx="30.0" cy="74.0" r="5.5" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"></circle>
+<text x="42.0" y="78.0" font-size="12.5" fill="#191919" text-anchor="start" font-weight="400">no correction</text>
+<rect x="159.5" y="68.5" width="11.0" height="11.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"></rect>
+<text x="177.0" y="78.0" font-size="12.5" fill="#191919" text-anchor="start" font-weight="400">best constant shift</text>
+<polygon points="342.0,66.8 349.1,74.0 342.0,81.2 334.9,74.0" fill="#257de0" stroke="#ffffff" stroke-width="2"></polygon>
+<text x="354.0" y="78.0" font-size="12.5" fill="#191919" text-anchor="start" font-weight="400">oracle</text>
+<polygon points="428.0,67.4 434.3,79.0 421.7,79.0" fill="#00b894" stroke="#ffffff" stroke-width="2"></polygon>
+<text x="440.0" y="78.0" font-size="12.5" fill="#191919" text-anchor="start" font-weight="400">iterated oracle</text>
+<text x="916.0" y="748.0" font-size="13" fill="#191919" text-anchor="middle" font-weight="400">position error, interior RMS (mm, log scale)</text>
+<text transform="translate(622,411.0) rotate(-90)" text-anchor="middle" font-size="13" fill="#191919"></text>
+<line x1="676.0" y1="706.0" x2="1156.0" y2="706.0" stroke="#8a8a8a" stroke-width="1.0"/>
+<text x="722.8" y="725.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0.01</text>
+<text x="812.2" y="725.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0.1</text>
+<text x="901.6" y="725.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">1</text>
+<text x="991.0" y="725.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">10</text>
+<text x="1080.4" y="725.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">100</text>
+<line x1="722.8" y1="116.0" x2="722.8" y2="706.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<line x1="812.2" y1="116.0" x2="812.2" y2="706.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<line x1="901.6" y1="116.0" x2="901.6" y2="706.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<line x1="991.0" y1="116.0" x2="991.0" y2="706.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<line x1="1080.4" y1="116.0" x2="1080.4" y2="706.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="676.0" y="104.0" font-size="13.5" fill="#191919" text-anchor="start" font-weight="600">Tilted circle (close to the thrust ceiling)</text>
+<line x1="867.9" y1="116.0" x2="867.9" y2="706.0" stroke="#666666" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="871.9" y="701.0" font-size="11" fill="#666666" text-anchor="start" font-weight="400">no-fault floor 0.42</text>
+<line x1="809.0" y1="129.9" x2="1085.1" y2="129.9" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1085.1" cy="129.9" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>mass x0.8, no correction: 113 mm</title></circle>
+<rect x="1028.2" y="125.4" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>mass x0.8, best constant shift: 29.2 mm</title></rect>
+<polygon points="909.8,124.1 915.7,129.9 909.8,135.8 904.0,129.9" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x0.8, oracle: 1.24 mm</title></polygon>
+<polygon points="809.0,124.5 814.2,134.0 803.8,134.0" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>mass x0.8, iterated oracle: 0.092 mm</title></polygon>
+<line x1="794.8" y1="149.8" x2="1058.2" y2="149.8" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1058.2" cy="149.8" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>mass x0.9, no correction: 56.5 mm</title></circle>
+<rect x="1001.7" y="145.3" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>mass x0.9, best constant shift: 14.8 mm</title></rect>
+<polygon points="884.9,143.9 890.7,149.8 884.9,155.6 879.0,149.8" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x0.9, oracle: 0.65 mm</title></polygon>
+<polygon points="794.8,144.4 800.0,153.8 789.7,153.8" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>mass x0.9, iterated oracle: 0.064 mm</title></polygon>
+<line x1="959.1" y1="169.6" x2="1060.5" y2="169.6" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1060.5" cy="169.6" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>mass x1.1, no correction: 59.9 mm, limits active in 39 periods</title></circle>
+<rect x="1012.1" y="165.1" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>mass x1.1, best constant shift: 19.3 mm, limits active in 39 periods</title></rect>
+<polygon points="974.2,163.8 980.1,169.6 974.2,175.5 968.4,169.6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x1.1, oracle: 6.49 mm, limits active in 21 periods</title></polygon>
+<polygon points="959.1,164.2 964.3,173.7 954.0,173.7" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>mass x1.1, iterated oracle: 4.40 mm, limits active in 23 periods</title></polygon>
+<line x1="1066.1" y1="189.5" x2="1106.3" y2="189.5" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1106.3" cy="189.5" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>mass x1.2, no correction: 194 mm, limits active in 283 periods</title></circle>
+<rect x="1073.4" y="185.0" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>mass x1.2, best constant shift: 93.8 mm, limits active in 284 periods</title></rect>
+<polygon points="1068.7,183.7 1074.5,189.5 1068.7,195.4 1062.8,189.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x1.2, oracle: 73.9 mm, limits active in 256 periods</title></polygon>
+<polygon points="1066.1,184.1 1071.3,193.6 1060.9,193.6" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>mass x1.2, iterated oracle: 69.1 mm, limits active in 276 periods</title></polygon>
+<line x1="1113.5" y1="209.4" x2="1138.9" y2="209.4" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1138.9" cy="209.4" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>mass x1.3, no correction: 451 mm, limits active in 427 periods</title></circle>
+<rect x="1109.0" y="204.9" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>mass x1.3, best constant shift: 234 mm, limits active in 428 periods</title></rect>
+<polygon points="1117.4,203.5 1123.3,209.4 1117.4,215.2 1111.6,209.4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x1.3, oracle: 259 mm, limits active in 376 periods</title></polygon>
+<polygon points="1115.1,204.0 1120.3,213.4 1110.0,213.4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>mass x1.3, iterated oracle: 244 mm, limits active in 392 periods</title></polygon>
+<line x1="796.8" y1="241.2" x2="1009.5" y2="241.2" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1009.5" cy="241.2" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>drag x1, no correction: 16.1 mm</title></circle>
+<rect x="1003.1" y="236.7" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>drag x1, best constant shift: 15.3 mm</title></rect>
+<polygon points="948.3,235.3 954.1,241.2 948.3,247.0 942.4,241.2" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x1, oracle: 3.33 mm</title></polygon>
+<polygon points="796.8,235.8 802.0,245.2 791.6,245.2" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>drag x1, iterated oracle: 0.067 mm</title></polygon>
+<line x1="821.1" y1="261.0" x2="1034.6" y2="261.0" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1034.6" cy="261.0" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>drag x2, no correction: 30.7 mm</title></circle>
+<rect x="1028.4" y="256.5" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>drag x2, best constant shift: 29.4 mm</title></rect>
+<polygon points="973.9,255.2 979.7,261.0 973.9,266.9 968.0,261.0" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x2, oracle: 6.43 mm</title></polygon>
+<polygon points="821.1,255.6 826.3,265.1 816.0,265.1" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>drag x2, iterated oracle: 0.13 mm</title></polygon>
+<line x1="844.2" y1="280.9" x2="1058.6" y2="280.9" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1058.6" cy="280.9" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>drag x4, no correction: 56.9 mm</title></circle>
+<rect x="1052.6" y="276.4" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>drag x4, best constant shift: 54.9 mm</title></rect>
+<polygon points="1000.0,275.0 1005.9,280.9 1000.0,286.7 994.2,280.9" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x4, oracle: 12.6 mm</title></polygon>
+<polygon points="844.2,275.5 849.3,284.9 839.0,284.9" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>drag x4, iterated oracle: 0.23 mm</title></polygon>
+<line x1="950.5" y1="300.7" x2="1080.3" y2="300.7" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1080.3" cy="300.7" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>drag x8, no correction: 99.6 mm</title></circle>
+<rect x="1074.7" y="296.2" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>drag x8, best constant shift: 97.0 mm</title></rect>
+<polygon points="1031.2,294.9 1037.1,300.7 1031.2,306.6 1025.4,300.7" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x8, oracle: 28.2 mm, limits active in 25 periods</title></polygon>
+<polygon points="950.5,295.3 955.7,304.8 945.3,304.8" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>drag x8, iterated oracle: 3.52 mm, limits active in 109 periods</title></polygon>
+<line x1="1085.3" y1="320.6" x2="1098.6" y2="320.6" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1098.6" cy="320.6" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>drag x16, no correction: 160 mm</title></circle>
+<rect x="1093.4" y="316.1" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>drag x16, best constant shift: 157 mm</title></rect>
+<polygon points="1097.6,314.8 1103.4,320.6 1097.6,326.5 1091.7,320.6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x16, oracle: 155 mm, limits active in 279 periods</title></polygon>
+<polygon points="1085.3,315.2 1090.5,324.7 1080.1,324.7" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>drag x16, iterated oracle: 113 mm, limits active in 410 periods</title></polygon>
+<line x1="752.9" y1="352.4" x2="1019.5" y2="352.4" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1019.5" cy="352.4" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>lag x0.3, no correction: 20.8 mm</title></circle>
+<rect x="1014.3" y="347.9" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>lag x0.3, best constant shift: 20.5 mm</title></rect>
+<polygon points="882.2,346.5 888.1,352.4 882.2,358.2 876.4,352.4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x0.3, oracle: 0.61 mm</title></polygon>
+<polygon points="752.9,347.0 758.1,356.4 747.7,356.4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>lag x0.3, iterated oracle: 0.022 mm</title></polygon>
+<line x1="736.8" y1="372.3" x2="1007.2" y2="372.3" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1007.2" cy="372.3" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>lag x0.5, no correction: 15.2 mm</title></circle>
+<rect x="1002.1" y="367.8" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>lag x0.5, best constant shift: 14.9 mm</title></rect>
+<polygon points="874.5,366.4 880.3,372.3 874.5,378.1 868.6,372.3" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x0.5, oracle: 0.50 mm</title></polygon>
+<polygon points="736.8,366.9 742.0,376.3 731.7,376.3" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>lag x0.5, iterated oracle: 0.014 mm</title></polygon>
+<line x1="715.9" y1="392.1" x2="988.4" y2="392.1" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="988.4" cy="392.1" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>lag x0.7, no correction: 9.36 mm</title></circle>
+<rect x="983.3" y="387.6" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>lag x0.7, best constant shift: 9.20 mm</title></rect>
+<polygon points="865.2,386.3 871.1,392.1 865.2,398.0 859.4,392.1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x0.7, oracle: 0.39 mm</title></polygon>
+<polygon points="715.9,386.7 721.1,396.2 710.7,396.2" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>lag x0.7, iterated oracle: 0.008 mm</title></polygon>
+<line x1="705.3" y1="412.0" x2="989.8" y2="412.0" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="989.8" cy="412.0" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>lag x1.3, no correction: 9.69 mm</title></circle>
+<rect x="984.6" y="407.5" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>lag x1.3, best constant shift: 9.52 mm</title></rect>
+<polygon points="822.8,406.1 828.7,412.0 822.8,417.8 817.0,412.0" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x1.3, oracle: 0.13 mm</title></polygon>
+<polygon points="705.3,406.6 710.4,416.0 700.1,416.0" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>lag x1.3, iterated oracle: 0.006 mm</title></polygon>
+<line x1="732.2" y1="431.9" x2="1011.2" y2="431.9" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1011.2" cy="431.9" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>lag x1.5, no correction: 16.8 mm, limits active in 6 periods</title></circle>
+<rect x="1005.9" y="427.4" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>lag x1.5, best constant shift: 16.5 mm, limits active in 6 periods</title></rect>
+<polygon points="816.7,426.0 822.5,431.9 816.7,437.7 810.8,431.9" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x1.5, oracle: 0.11 mm</title></polygon>
+<polygon points="732.2,426.5 737.4,435.9 727.0,435.9" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>lag x1.5, iterated oracle: 0.013 mm</title></polygon>
+<line x1="786.3" y1="451.7" x2="1045.5" y2="451.7" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1045.5" cy="451.7" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>lag x2, no correction: 40.7 mm, limits active in 22 periods</title></circle>
+<rect x="1039.7" y="447.2" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>lag x2, best constant shift: 39.3 mm, limits active in 22 periods</title></rect>
+<polygon points="852.3,445.9 858.1,451.7 852.3,457.6 846.4,451.7" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x2, oracle: 0.28 mm</title></polygon>
+<polygon points="786.3,446.3 791.4,455.8 781.1,455.8" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>lag x2, iterated oracle: 0.051 mm</title></polygon>
+<line x1="687.2" y1="483.5" x2="933.9" y2="483.5" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="933.9" cy="483.5" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>delay 5 ms, no correction: 2.30 mm</title></circle>
+<rect x="928.8" y="479.0" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>delay 5 ms, best constant shift: 2.26 mm</title></rect>
+<polygon points="841.0,477.7 846.8,483.5 841.0,489.4 835.1,483.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>delay 5 ms, oracle: 0.21 mm</title></polygon>
+<polygon points="687.2,478.1 692.3,487.6 682.0,487.6" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>delay 5 ms, iterated oracle: 0.002 mm</title></polygon>
+<line x1="692.2" y1="503.4" x2="962.6" y2="503.4" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="962.6" cy="503.4" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>delay 10 ms, no correction: 4.81 mm</title></circle>
+<rect x="957.5" y="498.9" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>delay 10 ms, best constant shift: 4.73 mm</title></rect>
+<polygon points="834.0,497.5 839.9,503.4 834.0,509.2 828.2,503.4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>delay 10 ms, oracle: 0.18 mm</title></polygon>
+<polygon points="692.2,498.0 697.3,507.4 687.0,507.4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>delay 10 ms, iterated oracle: 0.005 mm</title></polygon>
+<line x1="708.9" y1="523.2" x2="979.1" y2="523.2" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="979.1" cy="523.2" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>delay 15 ms, no correction: 7.36 mm</title></circle>
+<rect x="974.0" y="518.7" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>delay 15 ms, best constant shift: 7.25 mm</title></rect>
+<polygon points="826.0,517.4 831.9,523.2 826.0,529.1 820.2,523.2" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>delay 15 ms, oracle: 0.14 mm</title></polygon>
+<polygon points="708.9,517.8 714.1,527.3 703.8,527.3" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>delay 15 ms, iterated oracle: 0.007 mm</title></polygon>
+<line x1="720.2" y1="543.1" x2="990.8" y2="543.1" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="990.8" cy="543.1" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>delay 20 ms, no correction: 9.96 mm</title></circle>
+<rect x="985.8" y="538.6" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>delay 20 ms, best constant shift: 9.81 mm</title></rect>
+<polygon points="817.4,537.3 823.2,543.1 817.4,549.0 811.5,543.1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>delay 20 ms, oracle: 0.11 mm</title></polygon>
+<polygon points="720.2,537.7 725.4,547.2 715.1,547.2" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>delay 20 ms, iterated oracle: 0.009 mm</title></polygon>
+<line x1="753.9" y1="574.9" x2="1038.3" y2="574.9" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1038.3" cy="574.9" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>offset 0.5 mm, no correction: 33.8 mm</title></circle>
+<rect x="981.8" y="570.4" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>offset 0.5 mm, best constant shift: 8.85 mm</title></rect>
+<polygon points="867.6,569.0 873.4,574.9 867.6,580.7 861.7,574.9" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 0.5 mm, oracle: 0.42 mm</title></polygon>
+<polygon points="753.9,569.5 759.0,578.9 748.7,578.9" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>offset 0.5 mm, iterated oracle: 0.022 mm</title></polygon>
+<line x1="780.6" y1="594.8" x2="1065.2" y2="594.8" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1065.2" cy="594.8" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>offset 1 mm, no correction: 67.5 mm</title></circle>
+<rect x="1008.7" y="590.3" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>offset 1 mm, best constant shift: 17.7 mm</title></rect>
+<polygon points="890.1,588.9 895.9,594.8 890.1,600.6 884.2,594.8" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 1 mm, oracle: 0.74 mm</title></polygon>
+<polygon points="780.6,589.4 785.7,598.8 775.4,598.8" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>offset 1 mm, iterated oracle: 0.044 mm</title></polygon>
+<line x1="860.3" y1="614.6" x2="1092.5" y2="614.6" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1092.5" cy="614.6" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>offset 2 mm, no correction: 137 mm, limits active in 70 periods</title></circle>
+<rect x="1037.0" y="610.1" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>offset 2 mm, best constant shift: 36.7 mm, limits active in 70 periods</title></rect>
+<polygon points="939.2,608.8 945.1,614.6 939.2,620.5 933.4,614.6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 2 mm, oracle: 2.63 mm, limits active in 64 periods</title></polygon>
+<polygon points="860.3,609.2 865.4,618.7 855.1,618.7" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>offset 2 mm, iterated oracle: 0.34 mm, limits active in 66 periods</title></polygon>
+<line x1="965.3" y1="634.5" x2="1110.2" y2="634.5" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1110.2" cy="634.5" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>offset 3 mm, no correction: 215 mm, limits active in 258 periods</title></circle>
+<rect x="1058.0" y="630.0" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>offset 3 mm, best constant shift: 63.0 mm, limits active in 258 periods</title></rect>
+<polygon points="998.8,628.6 1004.6,634.5 998.8,640.3 992.9,634.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 3 mm, oracle: 12.2 mm, limits active in 206 periods</title></polygon>
+<polygon points="965.3,629.1 970.5,638.5 960.1,638.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>offset 3 mm, iterated oracle: 5.16 mm, limits active in 215 periods</title></polygon>
+<line x1="783.9" y1="654.4" x2="1065.3" y2="654.4" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1065.3" cy="654.4" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>offset 1 mm diagonal, no correction: 67.8 mm, limits active in 5 periods</title></circle>
+<rect x="1009.0" y="649.9" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>offset 1 mm diagonal, best constant shift: 17.8 mm, limits active in 5 periods</title></rect>
+<polygon points="891.4,648.5 897.3,654.4 891.4,660.2 885.6,654.4" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 1 mm diagonal, oracle: 0.77 mm, limits active in 3 periods</title></polygon>
+<polygon points="783.9,649.0 789.1,658.4 778.8,658.4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>offset 1 mm diagonal, iterated oracle: 0.048 mm, limits active in 3 periods</title></polygon>
+<line x1="883.2" y1="674.2" x2="1093.5" y2="674.2" stroke="#d0d0d0" stroke-width="1.5"/>
+<circle cx="1093.5" cy="674.2" r="7" fill="#ffffff" stroke="#8a8a8a" stroke-width="2"><title>offset 2 mm diagonal, no correction: 140 mm, limits active in 107 periods</title></circle>
+<rect x="1042.0" y="669.7" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>offset 2 mm diagonal, best constant shift: 41.7 mm, limits active in 108 periods</title></rect>
+<polygon points="979.7,668.4 985.6,674.2 979.7,680.1 973.9,674.2" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 2 mm diagonal, oracle: 7.48 mm, limits active in 95 periods</title></polygon>
+<polygon points="883.2,668.8 888.4,678.3 878.1,678.3" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>offset 2 mm diagonal, iterated oracle: 0.62 mm, limits active in 96 periods</title></polygon>
+</svg>

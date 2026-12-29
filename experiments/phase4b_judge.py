@@ -1,7 +1,8 @@
 """Phase 4B: predictions Q1 to Q9 (phase4b_predictions.md) against the flights. Written before the flights.
 
 Usage: python experiments/phase4b_judge.py table   the registered numbers, from the model run
-       python experiments/phase4b_judge.py         the verdicts
+       python experiments/phase4b_judge.py         the verdicts Q1 to Q10
+       python experiments/phase4b_judge.py extra   the verdicts R1 to R7 of stage 3
 """
 import json
 import sys
@@ -85,5 +86,28 @@ def main():
     say("Q10 0.5 ms step", [f"{p} {k}: 1 ms {a['plain']:.3f}, 0.5 ms {m['plain']:.3f}" for p, k, m, a in half if abs(m["plain"] - a["plain"]) > 0.25], len(half))
 
 
+def extra():
+    model, flown = ({(r["flight"], r["family"]): r for r in json.loads((OUT / f"extra_{w}.json").read_text())} for w in ("model", "mujoco"))
+    say = lambda tag, bad, total: print(f"{tag}: {'HOLDS' if not bad else 'FAILS'} ({total - len(bad)} of {total})" + "".join(f"\n     {b}" for b in bad))
+    cells = lambda r: {**{f"scale {k}": m for k, m in r["scale"].items()}, "healthy": r["healthy"], **{f"preview {k}": m for k, m in r["preview"].items()}}
+    size = lambda m: np.inf if m["plain"] is None else m["plain"]
+    groups = {"R2 trust": [f"scale {v}" for v in ("0", "0.25", "0.5", "0.75", "1", "1.25")], "R3 wrong size": ["scale 0.5", "scale 1.5", "scale 2", "scale -1"],
+              "R4 healthy drone": ["healthy"], "R6 preview": ["preview 50", "preview 29", "preview 8"]}
+    best = lambda r: min(("0", "0.25", "0.5", "0.75", "1", "1.25"), key=lambda a: size(r["scale"][a]))
+    say("R1 best trust", [f"{p}: {best(model[p])} predicted, {best(flown[p])} flown" for p in model if best(model[p]) != best(flown[p])], len(model))
+    for tag, keys in groups.items():
+        bad = []
+        for p in model:
+            for k in keys:
+                e, v = float(np.hypot(size(cells(model[p])[k]), SIM[p[0]])), size(cells(flown[p])[k])
+                if abs(v - e) > max(0.3, (0.2 if p == ("tilted_circle", "mass") else 0.1) * e):
+                    bad.append(f"{p} {k}: predicted {e:.3f}, flown {v:.3f}")
+        say(tag, bad, len(model) * len(keys))
+    group = lambda r: ("hit" if r["warned"] else "miss") if r["short"] else ("false alarm" if r["warned"] else "silent")
+    a, b = ({r["fault"]: group(r) for r in json.loads((OUT / f"ratio_{w}.json").read_text())} for w in ("expect", "fly"))
+    say("R5 realizability", [f"{f}: {a[f]} predicted, {b[f]} flown" for f in a if a[f] != b[f]], len(a))
+    say("R7 no flight is lost", [f"{p} {k}" for p, r in flown.items() for k, m in cells(r).items() if m["plain"] is None], sum(len(cells(r)) for r in flown.values()))
+
+
 if __name__ == "__main__":
-    table() if sys.argv[1:] == ["table"] else main()
+    {"table": table, "extra": extra}.get("".join(sys.argv[1:]), main)()

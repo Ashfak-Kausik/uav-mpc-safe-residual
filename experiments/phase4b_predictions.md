@@ -157,3 +157,34 @@ Error in mm; the simulator's part is included as described above.
 | figure8 | mass x1.2, drag x4, lag x1.5 | 110 | 35.9 | 4.51 | 0.244 | 741 | 0 / 0 / 13 / 16 |
 | figure8 | mass x1.2, drag x4, lag x1.5, delay 10 ms | 110 | 36 | 4.57 | 0.247 | 758 | 0 / 0 / 12 / 17 |
 | figure8 | mass x1.2, drag x4, lag x1.5, delay 20 ms | 110 | 36.1 | 4.63 | 0.299 | 777 | 0 / 0 / 13 / 19 |
+
+---
+
+# Stage 3: trust, wrong corrections, realizability, preview
+
+**Registered 2026-12-29, before any flight of stage 3**, from the same model (`phase4b_extra.py model`, `phase4b_ratio.py expect`). One representative severity per fault: mass ×1.2, drag ×4, lag ×1.5, delay 20 ms, offset 1 mm. Always the plain oracle, not the iterated one. The simulator's early thrust is again added by root sum of squares to the numbers below when they are judged.
+
+| # | Prediction | Fails if |
+|---|---|---|
+| R1 | **Best trust** among 0, 0.25, 0.5, 0.75, 1, 1.25: it is 1 in 9 of 10 cases. The exception is mass ×1.2 on the tilted circle, where 1.25 is better (52 against 74 mm), and 1.5 better still (43 mm) | another trust is best in any case |
+| R2 | All errors as tabled | off by more than 10 % and 0.3 mm (mass on the tilted circle: 20 %) |
+| R3 | **Wrong size.** 0.5 and 1.5 times leave about half of the error; 2 times is about as bad as no correction; the wrong sign doubles the error. Mass on the tilted circle is again different (0.68 / 0.22 / 0.39 / 1.69 of the error) | as R2 |
+| R4 | **On a healthy drone** each correction does about as much damage as its fault did: 0.9 to 1.2 times. Mass on the tilted circle: 0.58 times | as R2 |
+| R5 | **Realizability on the tilted circle**, 26 faults: 5 hits (mass ×1.1, ×1.2, ×1.3, drag ×8, ×16), **3 misses** (drag ×1, ×2, ×4), **4 false alarms** (offset 2 and 3 mm, 1 and 2 mm diagonal), 14 rightly silent | any fault in another group |
+| R6 | **Preview.** With the 0.5 s of entry 08 (counted from the corrected sample) the loss is small: at most 0.3 mm extra, except mass (+2.2 mm on either flight) and lag on the tilted circle (+0.5 mm). Counted from the moment the MPC first reads the sample, it is much larger: about 15 mm stay for the offset and 12 mm for mass on the figure-8. Without any plan beyond the 0.5 s, the correction is worse than none for drag, lag and offset on the figure-8 and for the offset on the tilted circle | as R2 |
+| R7 | No flight of stage 3 loses control | any does |
+
+Errors in mm. "−1" is the wrong sign, "healthy" the correction of that fault on a drone without a fault. Preview: 50, 29 and 8 samples after the corrected one, see `phase4b_extra.py`.
+
+| Flight | Fault | ×0 | ×0.25 | ×0.5 | ×0.75 | ×1 | ×1.25 | ×1.5 | ×2 | ×−1 | healthy | preview 50 | 29 | 8 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| figure8 | mass x1.2 | 107 | 80.6 | 54.1 | 27.6 | 1.06 | 25.5 | 52 | 105 | 213 | 106 | 3.23 | 12.5 | 45.8 |
+| figure8 | drag x4 | 38.7 | 29.3 | 19.8 | 10.3 | 2 | 9.17 | 18.6 | 37.8 | 76.7 | 45.6 | 1.99 | 7.01 | 44.2 |
+| figure8 | lag x1.5 | 1.09 | 0.831 | 0.567 | 0.304 | 0.0588 | 0.234 | 0.497 | 1.03 | 2.15 | 1.07 | 0.0557 | 0.227 | 1.19 |
+| figure8 | delay 20 ms | 0.832 | 0.633 | 0.433 | 0.233 | 0.0426 | 0.173 | 0.372 | 0.774 | 1.63 | 0.747 | 0.0594 | 0.141 | 0.474 |
+| figure8 | offset 1 mm | 64.7 | 48.7 | 32.6 | 16.6 | 0.646 | 15.4 | 31.4 | 63.4 | 129 | 64 | 0.917 | 15.4 | 99.1 |
+| tilted_circle | mass x1.2 | 195 | 163 | 132 | 102 | 74.3 | 51.9 | 43 | 76.4 | 328 | 112 | 76.5 | 60.9 | 112 |
+| tilted_circle | drag x4 | 57.3 | 44 | 31.1 | 19.5 | 13.1 | 18.6 | 30.2 | 56.9 | 111 | 64.7 | 13.1 | 14.9 | 35.8 |
+| tilted_circle | lag x1.5 | 17.1 | 12.8 | 8.55 | 4.4 | 0.252 | 3.91 | 8.06 | 16.4 | 35.1 | 15.6 | 0.742 | 2.35 | 8.53 |
+| tilted_circle | delay 20 ms | 10.2 | 7.69 | 5.18 | 2.66 | 0.157 | 2.36 | 4.87 | 9.89 | 20.3 | 9.72 | 0.261 | 0.483 | 3.2 |
+| tilted_circle | offset 1 mm | 67.6 | 50.8 | 34.1 | 17.4 | 0.727 | 16 | 32.7 | 66.1 | 134 | 66.8 | 0.953 | 15.4 | 105 |
