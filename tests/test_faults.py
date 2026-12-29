@@ -8,7 +8,7 @@ import pytest
 
 from src import params as P
 from src.closed_loop import flight_from, fly, load_config, start_state
-from src.faults import D_HOVER, DZ_OVER_DXY, Fault, FaultySim, fly_fault, speed_lag_update
+from src.faults import D_HOVER, DZ_OVER_DXY, Fault, FaultySim, fly_fault, inertia_about_com, speed_lag_update
 from src.nominal_mpc import NominalMPC
 from src.plant import QUAT, RATE, THRUST, VEL, hover_state
 from src.rotation import rotation_matrix
@@ -53,7 +53,9 @@ def test_zero_fault_has_no_extra_actuators():
 FAULTS = {"mass": dict(mass=1.3), "mass, light": dict(mass=0.8), "drag x1": dict(drag=1), "drag x16": dict(drag=16),
           "lag x0.15": dict(lag=0.15), "lag x4": dict(lag=4.0), "delay": dict(delay=0.013),
           "speed lag": dict(lag=1.0, lag_form="speed"), "speed lag x0.5": dict(lag=0.5, lag_form="speed"),
-          "all": dict(mass=1.2, drag=4, lag=1.5, delay=0.02), "all, speed": dict(mass=0.9, drag=8, lag=2, delay=0.005, lag_form="speed")}
+          "all": dict(mass=1.2, drag=4, lag=1.5, delay=0.02), "all, speed": dict(mass=0.9, drag=8, lag=2, delay=0.005, lag_form="speed"),
+          "offset x": dict(offset=(0.003, 0.0)), "offset diagonal": dict(offset=(0.002 / 2**0.5, 0.002 / 2**0.5)),
+          "all, offset": dict(mass=1.2, drag=4, lag=1.5, delay=0.02, offset=(-0.001, 0.003))}
 
 
 @pytest.mark.parametrize("name", FAULTS)
@@ -61,7 +63,7 @@ def test_matches_the_notebook_plant(name):
     """Half a second of random commands, one per 10 ms, from random moving and tilted states."""
     options = FAULTS[name]
     fault, rng, worst = Fault(**options), np.random.default_rng(SEED), 0.0
-    note = plant07.Plant(mass_ratio=fault.mass, drag_scale=fault.drag, tau_ratio=fault.lag, lag_form=fault.lag_form, D=fault.delay)
+    note = plant07.Plant(mass_ratio=fault.mass, drag_scale=fault.drag, tau_ratio=fault.lag, lag_form=fault.lag_form, D=fault.delay, offset=fault.offset)
     for _ in range(3):
         x0 = random_state(rng)
         commands = rng.uniform(P.f_min, P.f_max, (50, 4))
@@ -146,6 +148,27 @@ def test_drag_only_brakes():
     assert np.allclose(y[VEL], np.exp(-4 * D_HOVER / P.m) * x[VEL], rtol=0, atol=1e-9)
 
 
+# --- centre-of-mass offset (entry 07, section 11) -----------------------------------------------------------------
+
+def test_offset_twists_the_right_way():
+    """At hover thrust: centre of mass forward gives nose down, to the left gives left side down; size m g r. The
+    inertia about it is smaller by m r^2, and the reported point is the geometric centre."""
+    for offset, twist in (((0.002, 0.0), (0, 1, 0)), ((0.0, 0.002), (-1, 0, 0))):
+        sim = FaultySim(fault=Fault(offset=offset))
+        I = inertia_about_com(offset)
+        assert np.allclose(np.diag(P.I_full - I), P.m * 0.002**2 * np.array([offset[1] > 0, offset[0] > 0, 1]), rtol=1e-9)
+        y = sim.step(np.full(4, P.f_hover))
+        assert np.allclose(I @ y[RATE] / 0.001, P.m * P.g * 0.002 * np.array(twist), rtol=0, atol=1e-7)
+    assert np.array_equal(FaultySim(hover_state((1, 2, 3)), Fault(offset=(0.003, 0))).state()[:3], [1, 2, 3])
+
+
+def test_offset_steady_error_is_the_one_derived_by_hand():
+    """63.4 mm forward per mm forward, 63.6 mm left per mm left, no height error (entry 07, section 11)."""
+    plan, _ = flight_from(CONFIG, "hover")
+    log = fly_fault(NominalMPC(), plan, 12.0, Fault(offset=(0.0005, 0.0005)), start_state(plan))
+    assert np.allclose(1e3 * log.error[-1], [31.70, 31.79, 0.0], rtol=0, atol=0.02) and log.active.sum() == 0
+
+
 # --- lag and bookkeeping ------------------------------------------------------------------------------------------
 
 def test_speed_form():
@@ -159,7 +182,7 @@ def test_speed_form():
 
 
 def test_faults_are_checked_and_repeat():
-    for bad in (dict(mass=0), dict(drag=-1), dict(lag=0), dict(delay=-0.01), dict(lag_form="power")):
+    for bad in (dict(mass=0), dict(drag=-1), dict(lag=0), dict(delay=-0.01), dict(lag_form="power"), dict(offset=(0, 0, 1))):
         with pytest.raises(ValueError):
             Fault(**bad)
     plan, _ = flight_from(CONFIG, "figure8")

@@ -23,15 +23,19 @@ def run(job):
     name, f, h = job
     plan, seconds = plan_of(name, f)
     x0 = start_state(plan, start_offset() if f in UNSTABLE else (0, 0, 0))
-    log = fly_fault(NominalMPC(design_from(CONFIG)), plan, seconds, f, x0, h=h, stop_position_error=LOST_ERROR)
+    return job, summary(fly_fault(NominalMPC(design_from(CONFIG)), plan, seconds, f, x0, h=h, stop_position_error=LOST_ERROR))
+
+
+def summary(log):
+    """Error, tilt, active limits and rotor room of one flight, up to the loss of control."""
     tilt = log.tilt
     over = np.flatnonzero(tilt > LOST_TILT)
     end = over[0] if len(over) else len(tilt)
     lost = end * DT if len(over) or log.diverged else None
     active = {g: log.active[:end, [KINDS.index(k) for k in kinds]].sum(axis=1) > 0 for g, kinds in GROUPS.items()}
     anything = np.flatnonzero(np.any(list(active.values()), axis=0))
-    assert np.all(np.isin(log.status[:end], (1, 2))), (name, label(f))
-    return job, dict(err=log.error[:end], tilt=tilt[:end], lost=lost, periods=int(end),
+    assert np.all(np.isin(log.status[:end], (1, 2)))
+    return dict(err=log.error[:end], tilt=tilt[:end], lost=lost, periods=int(end),
                      first=float(anything[0] * DT) if len(anything) else None,
                      rows={g: int(a.sum()) for g, a in active.items()},
                      room=float(1e3 * (P.f_max - log.command[:end].max())),

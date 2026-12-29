@@ -5,7 +5,9 @@ Actuator chain at the plant step h = 1 ms (entry 05):
   modelled by the MPC) -> injected delay D (plant only, resolution h) -> motor lag (thrust form or
   rotor-speed form, time constant tau_ratio * tau_m) -> mixer -> wrench on the rigid body.
 Mismatches: mass_ratio (point mass at the centre of mass: inertia unchanged), drag_scale (multiple of the
-Foerster rotor-drag model, scaled with the sum of rotor speeds), tau_ratio, lag_form, delay D.
+Foerster rotor-drag model, scaled with the sum of rotor speeds), tau_ratio, lag_form, delay D, and offset (r_x, r_y): the
+centre of mass C as seen from the geometric centre O, in body axes (section 11). The state x is always that of O.
+Test-only faults (section 12): thrust_factor (one per rotor, on the command), inertia_factor, wind(t) = force on C [N].
 """
 import numpy as np
 import params as P
@@ -20,9 +22,12 @@ DZ_OVER_DXY = P.K_aero[2] / P.K_aero[0]
 
 
 class Plant:
-    def __init__(self, mass_ratio=1.0, drag_scale=0.0, tau_ratio=1.0, lag_form="thrust", D=0.0, I=None):
+    def __init__(self, mass_ratio=1.0, drag_scale=0.0, tau_ratio=1.0, lag_form="thrust", D=0.0, I=None,
+                 offset=(0.0, 0.0), thrust_factor=1.0, inertia_factor=1.0, wind=None):
         self.m = P.m * mass_ratio
-        self.I = P.I_full if I is None else I
+        self.r = np.array([*offset, 0.0])
+        self.I = (P.I_full if I is None else I) * inertia_factor - P.m * (self.r @ self.r * np.eye(3) - np.outer(self.r, self.r))
+        self.thrust_factor, self.wind, self.t = thrust_factor, wind, 0.0
         self.drag_scale = drag_scale
         self.tau = P.tau_m * tau_ratio
         self.lag_form = lag_form
@@ -30,6 +35,7 @@ class Plant:
         assert abs(self.nd * H - D) < 1e-12, "injected delay must be a multiple of the plant step"
 
     def reset(self, p0=(0, 0, 1.0)):
+        self.t = 0.0
         self.x = np.zeros(13); self.x[0:3] = p0; self.x[6] = 1.0
         self.f = np.full(4, f_hover)                       # delivered thrust (equals f_hover at start)
         self.buf = [np.full(4, f_hover)] * self.nd         # injected-delay buffer (plant only)
@@ -46,9 +52,17 @@ class Plant:
         p, v, q, w = x[0:3], x[3:6], x[6:10], x[10:13]
         T, tx, ty, tz = MIX @ f
         R = _R_np(q)
-        vdot = (T * R[:, 2] + self.drag_force(R, v, f)) / self.m - np.array([0, 0, P.g])
+        drag = self.drag_force(R, v, f)
+        vdot = (T * R[:, 2] + drag) / self.m - np.array([0, 0, P.g])
+        if self.wind is not None:
+            vdot = vdot + self.gust / self.m
         qd = 0.5 * np.array(qmul(q, [0, *w]))
-        wd = np.linalg.solve(self.I, np.array([tx, ty, tz]) - np.cross(w, self.I @ w))
+        torque = np.array([tx, ty, tz])
+        if self.r.any():                                   # the forces act at O, so they twist the body about C
+            torque = torque - np.cross(self.r, np.array([0, 0, T]) + R.T @ drag)
+        wd = np.linalg.solve(self.I, torque - np.cross(w, self.I @ w))
+        if self.r.any():                                   # from the acceleration of C to that of O
+            vdot = vdot - R @ (np.cross(wd, self.r) + np.cross(w, np.cross(w, self.r)))
         return np.concatenate([v, vdot, qd, wd])
 
     def lag_step(self, fcmd):
@@ -72,7 +86,10 @@ class Plant:
     def step_period(self, fcmd):
         """Advance one control period with the command fcmd entering the injected-delay buffer."""
         for _ in range(SUB):
-            self.lag_step(self.delayed(fcmd))
+            self.lag_step(self.thrust_factor * self.delayed(fcmd))
+            if self.wind is not None:                      # held over the step at its mid-step value
+                self.gust = self.wind(self.t + H / 2)
+            self.t += H
             f = self.f
             g_ = lambda s: self.rigid_f(s, f)
             x = self.x

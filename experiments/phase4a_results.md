@@ -41,7 +41,7 @@ The margin is the extra injected delay the loop can still take with the fault pr
 - **Delay and motor lag cost margin, and little tracking on the gentle flights of the grid.** There they cost at most 2.05 mm, but leave as little as 3.0 ms (20 ms of delay) and 4.5 ms (lag ×0.3).
 - **No single fault costs much of both. The combinations do**: they take the tracking cost of their mass and drag, and the margin cost of their lag and delay.
 
-So the faults do split into two groups on the gentle flights of the grid, with a gap in tracking cost on every moving flight of it. On the figure-8 it lies between 2.05 mm (lag ×2) and 11.0 mm (drag ×1). Three limits of that statement:
+**On gentle flights they separate by tracking cost, on the tilted circle they do not** ([`phase4a2_results.md`](phase4a2_results.md)). On every moving flight of this grid there is a gap. On the figure-8 it lies between 2.05 mm (lag ×2) and 11.0 mm (drag ×1). Three more limits of that statement:
 - **Not every lag error costs margin.** Lag ×1.3 leaves 23.26 ms, slightly more than no fault, and ×1.5 leaves 22.14 ms. The large losses come from a faster motor (×0.3 to ×0.7) and from ×2.
 - **For the delay fault the margin cost is partly built in.** The margin is itself measured in delay, so $D$ ms of delay uses up exactly $D$ ms of it.
 - **"Little tracking on the gentle flights of the grid" is not "none".** Lag and delay errors are 3 to 32 times the floor on the figure-8, so they are real effects. Nothing here says that they stay small on a faster flight.
@@ -104,7 +104,7 @@ The whole grid was repeated with a 0.5 ms plant step (`phase4a_halfstep.py`), in
 |---|---|
 | Which points are stable (126) and unstable (32) | yes, all |
 | Tracking cost of every stable point | yes: at most 1.7 % and 0.07 mm of change |
-| Two groups of faults, on the gentle flights of the grid | yes: the gap is about a thousand times larger than the change |
+| On the gentle flights of the grid the faults separate by tracking cost | yes: the gap is about a thousand times larger than the change |
 | No rotor or rate limit at a stable point; tilt limit only at drag ×16 on the line | yes |
 | F7 failed in part, at the same eight points; all other predictions hold | yes |
 | Lag ×3, ×4 and delay from 30 ms lose control | yes; the times move by up to 1.1 s |

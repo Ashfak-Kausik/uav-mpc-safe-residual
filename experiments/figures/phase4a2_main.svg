@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 640" width="1180" height="640" font-family="system-ui, sans-serif">
+<rect width="1180" height="640" fill="#ffffff"/>
+<text x="28.0" y="28.0" font-size="17" fill="#191919" text-anchor="start" font-weight="600">On gentle flights the faults separate by tracking cost; on the tilted circle they do not</text>
+<text x="28.0" y="49.0" font-size="12.5" fill="#666666" text-anchor="start" font-weight="400">Each mark is one severity, every one stable. Up: worse tracking. Left: closer to instability. The margin is computed at hover, with no limit active.</text>
+<text x="328.0" y="598.0" font-size="13" fill="#191919" text-anchor="middle" font-weight="400">extra delay the loop can still take with the fault present (ms)</text>
+<text transform="translate(24,346.0) rotate(-90)" text-anchor="middle" font-size="13" fill="#191919">paired error, interior RMS (mm, log scale)</text>
+<line x1="78.0" y1="507.4" x2="578.0" y2="507.4" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="511.4" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0.1</text>
+<line x1="78.0" y1="414.6" x2="578.0" y2="414.6" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="418.6" font-size="12" fill="#666666" text-anchor="end" font-weight="400">1</text>
+<line x1="78.0" y1="321.7" x2="578.0" y2="321.7" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="325.7" font-size="12" fill="#666666" text-anchor="end" font-weight="400">10</text>
+<line x1="78.0" y1="228.9" x2="578.0" y2="228.9" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="232.9" font-size="12" fill="#666666" text-anchor="end" font-weight="400">100</text>
+<line x1="78.0" y1="136.0" x2="578.0" y2="136.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="140.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">1000</text>
+<line x1="78.0" y1="556.0" x2="578.0" y2="556.0" stroke="#8a8a8a" stroke-width="1.0"/>
+<text x="78.0" y="575.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<text x="151.5" y="575.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">5</text>
+<text x="225.1" y="575.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">10</text>
+<text x="298.6" y="575.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">15</text>
+<text x="372.1" y="575.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">20</text>
+<text x="445.6" y="575.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">25</text>
+<text x="519.2" y="575.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">30</text>
+<text x="78.0" y="124.0" font-size="13.5" fill="#191919" text-anchor="start" font-weight="600">Figure-8 (a gentle flight)</text>
+<line x1="78.0" y1="524.8" x2="578.0" y2="524.8" stroke="#666666" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="84.0" y="539.8" font-size="12" fill="#666666" text-anchor="start" font-weight="400">no-fault floor 0.065 mm</text>
+<line x1="416.5" y1="136.0" x2="416.5" y2="556.0" stroke="#666666" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="410.5" y="548.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">no fault: 23.0 ms</text>
+<circle cx="416.6" cy="226.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x0.8: 107 mm, 23.02 ms left</title></circle>
+<circle cx="416.6" cy="254.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x0.9: 53.6 mm, 23.02 ms left</title></circle>
+<circle cx="416.6" cy="254.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x1.1: 53.6 mm, 23.02 ms left</title></circle>
+<circle cx="416.6" cy="226.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x1.2: 107 mm, 23.02 ms left</title></circle>
+<circle cx="416.6" cy="209.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x1.3: 161 mm, 23.02 ms left</title></circle>
+<circle cx="416.1" cy="317.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x1: 11 mm, 22.99 ms left</title></circle>
+<circle cx="415.7" cy="291.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x2: 21.1 mm, 22.96 ms left</title></circle>
+<circle cx="414.8" cy="267.2" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x4: 38.7 mm, 22.90 ms left</title></circle>
+<circle cx="413.0" cy="245.3" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x8: 66.5 mm, 22.78 ms left</title></circle>
+<circle cx="409.4" cy="227.4" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x16: 104 mm, 22.54 ms left</title></circle>
+<rect x="411.4" y="269.4" width="10" height="10" rx="1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 0.5 mm: 32.3 mm, 23.01 ms left</title></rect>
+<rect x="410.9" y="241.4" width="10" height="10" rx="1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 1 mm: 64.7 mm, 22.98 ms left</title></rect>
+<rect x="409.1" y="213.5" width="10" height="10" rx="1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 2 mm: 129 mm, 22.85 ms left</title></rect>
+<rect x="405.7" y="197.0" width="10" height="10" rx="1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 3 mm: 194 mm, 22.62 ms left</title></rect>
+<rect x="410.5" y="241.4" width="10" height="10" rx="1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 1 mm diagonal: 64.8 mm, 22.95 ms left</title></rect>
+<rect x="407.3" y="213.4" width="10" height="10" rx="1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 2 mm diagonal: 130 mm, 22.73 ms left</title></rect>
+<polygon points="144.1,388.8 150.6,395.3 144.1,401.8 137.6,395.3" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x0.3: 1.61 mm, 4.50 ms left</title></polygon>
+<polygon points="276.6,402.7 283.1,409.2 276.6,415.7 270.1,409.2" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x0.5: 1.14 mm, 13.50 ms left</title></polygon>
+<polygon points="360.4,423.7 366.9,430.2 360.4,436.7 353.9,430.2" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x0.7: 0.679 mm, 19.20 ms left</title></polygon>
+<polygon points="420.1,425.6 426.6,432.1 420.1,438.6 413.6,432.1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x1.3: 0.648 mm, 23.26 ms left</title></polygon>
+<polygon points="403.6,405.7 410.1,412.2 403.6,418.7 397.1,412.2" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x1.5: 1.06 mm, 22.14 ms left</title></polygon>
+<polygon points="310.6,379.1 317.1,385.6 310.6,392.1 304.1,385.6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x2: 2.05 mm, 15.82 ms left</title></polygon>
+<text x="310.6" y="372.6" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">motor lag</text>
+<polygon points="343.0,474.6 349.5,481.1 343.0,487.6 336.5,481.1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>delay 5 ms: 0.192 mm, 18.02 ms left</title></polygon>
+<polygon points="269.5,446.4 276.0,452.9 269.5,459.4 263.0,452.9" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>delay 10 ms: 0.387 mm, 13.02 ms left</title></polygon>
+<polygon points="196.0,429.7 202.5,436.2 196.0,442.7 189.5,436.2" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>delay 15 ms: 0.586 mm, 8.02 ms left</title></polygon>
+<polygon points="122.4,417.6 128.9,424.1 122.4,430.6 115.9,424.1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>delay 20 ms: 0.789 mm, 3.02 ms left</title></polygon>
+<text x="122.4" y="446.1" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">delay</text>
+<circle cx="416.6" cy="274.9" r="5" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>wind 3.5 %: 31.9 mm, 23.02 ms left</title></circle>
+<circle cx="416.6" cy="247.0" r="5" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>wind 7 %: 63.8 mm, 23.02 ms left</title></circle>
+<polygon points="416.6,284.3 422.3,294.8 410.8,294.8" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>gust 7 %, 1 Hz: 21.8 mm, 23.02 ms left</title></polygon>
+<circle cx="462.5" cy="249.7" r="5" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>battery 90 %: 59.6 mm, 26.14 ms left</title></circle>
+<circle cx="512.1" cy="217.0" r="5" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>battery 80 %: 134 mm, 29.52 ms left</title></circle>
+<text x="512.1" y="204.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">weak battery</text>
+<rect x="423.5" y="261.0" width="10" height="10" rx="1" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>one rotor 95 %: 39.8 mm, 23.83 ms left</title></rect>
+<rect x="435.5" y="230.8" width="10" height="10" rx="1" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>one rotor 90 %: 84.1 mm, 24.65 ms left</title></rect>
+<text x="452.5" y="229.8" font-size="12" fill="#191919" text-anchor="start" font-weight="400">one weak rotor</text>
+<polygon points="266.2,370.4 272.7,376.9 266.2,383.4 259.7,376.9" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>inertia x0.7: 2.55 mm, 12.80 ms left</title></polygon>
+<polygon points="527.7,369.4 534.2,375.9 527.7,382.4 521.2,375.9" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>inertia x1.3: 2.61 mm, 30.58 ms left</title></polygon>
+<text x="527.7" y="362.9" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">wrong inertia</text>
+<text x="90.0" y="154.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">The column at 22.5 to 23.0 ms:</text>
+<circle cx="96.0" cy="169.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"></circle>
+<text x="108.0" y="173.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">mass: 54 to 161 mm</text>
+<rect x="92.0" y="181.0" width="8" height="8" rx="1" fill="#257de0" stroke="#ffffff" stroke-width="2"></rect>
+<text x="108.0" y="189.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">centre-of-mass offset: 32 to 194 mm</text>
+<circle cx="96.0" cy="201.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"></circle>
+<text x="108.0" y="205.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">drag: 11 to 104 mm</text>
+<circle cx="96.0" cy="217.0" r="4" fill="#ffffff" stroke="#f47230" stroke-width="2"></circle>
+<text x="108.0" y="221.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">steady wind: 32 to 64 mm</text>
+<polygon points="96.0,228.2 100.6,236.6 91.4,236.6" fill="#ffffff" stroke="#f47230" stroke-width="2"></polygon>
+<text x="108.0" y="237.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">gust: 22 mm</text>
+<circle cx="34.0" cy="80.0" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"></circle>
+<text x="46.0" y="84.0" font-size="12.5" fill="#191919" text-anchor="start" font-weight="400">training fault</text>
+<circle cx="174.0" cy="80.0" r="5.5" fill="#ffffff" stroke="#f47230" stroke-width="2"></circle>
+<text x="186.0" y="84.0" font-size="12.5" fill="#191919" text-anchor="start" font-weight="400">test-only fault</text>
+<circle cx="321.0" cy="80.0" r="5.5" fill="#8a8a8a" stroke="#ffffff" stroke-width="2"></circle>
+<text x="333.0" y="84.0" font-size="12.5" fill="#191919" text-anchor="start" font-weight="400">push</text>
+<rect x="385.5" y="74.5" width="11.0" height="11.0" rx="1" fill="#8a8a8a" stroke="#ffffff" stroke-width="2"></rect>
+<text x="403.0" y="84.0" font-size="12.5" fill="#191919" text-anchor="start" font-weight="400">twist</text>
+<polygon points="468.0,72.8 475.1,80.0 468.0,87.2 460.9,80.0" fill="#8a8a8a" stroke="#ffffff" stroke-width="2"></polygon>
+<text x="480.0" y="84.0" font-size="12.5" fill="#191919" text-anchor="start" font-weight="400">changed response</text>
+<polygon points="622.0,73.4 628.3,85.0 615.7,85.0" fill="#8a8a8a" stroke="#ffffff" stroke-width="2"></polygon>
+<text x="634.0" y="84.0" font-size="12.5" fill="#191919" text-anchor="start" font-weight="400">fast</text>
+<text x="900.0" y="598.0" font-size="13" fill="#191919" text-anchor="middle" font-weight="400">extra delay the loop can still take with the fault present (ms)</text>
+<text transform="translate(596,346.0) rotate(-90)" text-anchor="middle" font-size="13" fill="#191919">paired error, interior RMS (mm, log scale)</text>
+<line x1="650.0" y1="507.4" x2="1150.0" y2="507.4" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="642.0" y="511.4" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0.1</text>
+<line x1="650.0" y1="414.6" x2="1150.0" y2="414.6" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="642.0" y="418.6" font-size="12" fill="#666666" text-anchor="end" font-weight="400">1</text>
+<line x1="650.0" y1="321.7" x2="1150.0" y2="321.7" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="642.0" y="325.7" font-size="12" fill="#666666" text-anchor="end" font-weight="400">10</text>
+<line x1="650.0" y1="228.9" x2="1150.0" y2="228.9" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="642.0" y="232.9" font-size="12" fill="#666666" text-anchor="end" font-weight="400">100</text>
+<line x1="650.0" y1="136.0" x2="1150.0" y2="136.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="642.0" y="140.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">1000</text>
+<line x1="650.0" y1="556.0" x2="1150.0" y2="556.0" stroke="#8a8a8a" stroke-width="1.0"/>
+<text x="650.0" y="575.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0</text>
+<text x="723.5" y="575.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">5</text>
+<text x="797.1" y="575.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">10</text>
+<text x="870.6" y="575.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">15</text>
+<text x="944.1" y="575.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">20</text>
+<text x="1017.6" y="575.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">25</text>
+<text x="1091.2" y="575.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">30</text>
+<text x="650.0" y="124.0" font-size="13.5" fill="#191919" text-anchor="start" font-weight="600">Tilted circle (close to the thrust ceiling)</text>
+<line x1="650.0" y1="449.6" x2="1150.0" y2="449.6" stroke="#666666" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="656.0" y="464.6" font-size="12" fill="#666666" text-anchor="start" font-weight="400">no-fault floor 0.42 mm</text>
+<line x1="988.5" y1="136.0" x2="988.5" y2="556.0" stroke="#666666" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="982.5" y="548.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">no fault: 23.0 ms</text>
+<circle cx="988.6" cy="249.6" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x1.1: 59.8 mm, 23.02 ms left</title></circle>
+<circle cx="988.6" cy="202.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>mass x1.2: 194 mm, 23.02 ms left</title></circle>
+<circle cx="988.1" cy="303.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x1: 15.9 mm, 22.99 ms left</title></circle>
+<circle cx="986.8" cy="251.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>drag x4: 56.7 mm, 22.90 ms left</title></circle>
+<rect x="983.4" y="267.6" width="10" height="10" rx="1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 0.5 mm: 33.8 mm, 23.01 ms left</title></rect>
+<rect x="982.9" y="239.7" width="10" height="10" rx="1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 1 mm: 67.5 mm, 22.98 ms left</title></rect>
+<rect x="981.1" y="211.3" width="10" height="10" rx="1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 2 mm: 137 mm, 22.85 ms left</title></rect>
+<rect x="977.7" y="193.0" width="10" height="10" rx="1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 3 mm: 215 mm, 22.62 ms left</title></rect>
+<rect x="982.5" y="239.5" width="10" height="10" rx="1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 1 mm diagonal: 67.8 mm, 22.95 ms left</title></rect>
+<rect x="979.3" y="210.3" width="10" height="10" rx="1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>offset 2 mm diagonal: 140 mm, 22.73 ms left</title></rect>
+<polygon points="848.6,298.7 855.1,305.2 848.6,311.7 842.1,305.2" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x0.5: 15 mm, 13.50 ms left</title></polygon>
+<polygon points="975.6,294.0 982.1,300.5 975.6,307.0 969.1,300.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x1.5: 16.9 mm, 22.14 ms left</title></polygon>
+<polygon points="882.6,258.6 889.1,265.1 882.6,271.6 876.1,265.1" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>lag x2: 40.8 mm, 15.82 ms left</title></polygon>
+<text x="882.6" y="252.1" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">motor lag</text>
+<polygon points="841.5,343.0 848.0,349.5 841.5,356.0 835.0,349.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>delay 10 ms: 5.02 mm, 13.02 ms left</title></polygon>
+<polygon points="694.4,314.5 700.9,321.0 694.4,327.5 687.9,321.0" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>delay 20 ms: 10.2 mm, 3.02 ms left</title></polygon>
+<text x="694.4" y="343.0" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">delay</text>
+<circle cx="988.6" cy="267.4" r="5" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>wind 3.5 %: 38.4 mm, 23.02 ms left</title></circle>
+<circle cx="988.6" cy="239.6" r="5" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>wind 7 %: 76.7 mm, 23.02 ms left</title></circle>
+<polygon points="988.6,280.3 994.3,290.8 982.8,290.8" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>gust 7 %, 1 Hz: 24 mm, 23.02 ms left</title></polygon>
+<circle cx="1034.5" cy="244.3" r="5" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>battery 90 %: 68.2 mm, 26.14 ms left</title></circle>
+<circle cx="1084.1" cy="182.7" r="5" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>battery 80 %: 314 mm, 29.52 ms left</title></circle>
+<text x="1084.1" y="169.7" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">weak battery</text>
+<rect x="995.5" y="258.3" width="10" height="10" rx="1" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>one rotor 95 %: 42.6 mm, 23.83 ms left</title></rect>
+<rect x="1007.5" y="225.5" width="10" height="10" rx="1" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>one rotor 90 %: 96.1 mm, 24.65 ms left</title></rect>
+<text x="1024.5" y="224.5" font-size="12" fill="#191919" text-anchor="start" font-weight="400">one weak rotor</text>
+<polygon points="838.2,396.3 844.7,402.8 838.2,409.3 831.7,402.8" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>inertia x0.7: 1.34 mm, 12.80 ms left</title></polygon>
+<polygon points="1099.7,396.0 1106.2,402.5 1099.7,409.0 1093.2,402.5" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>inertia x1.3: 1.35 mm, 30.58 ms left</title></polygon>
+<text x="1099.7" y="389.5" font-size="12" fill="#191919" text-anchor="middle" font-weight="400">wrong inertia</text>
+<text x="662.0" y="154.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">The column at 22.5 to 23.0 ms:</text>
+<circle cx="668.0" cy="169.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"></circle>
+<text x="680.0" y="173.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">mass: 60 to 194 mm</text>
+<rect x="664.0" y="181.0" width="8" height="8" rx="1" fill="#257de0" stroke="#ffffff" stroke-width="2"></rect>
+<text x="680.0" y="189.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">centre-of-mass offset: 34 to 215 mm</text>
+<circle cx="668.0" cy="201.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"></circle>
+<text x="680.0" y="205.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">drag: 16 to 57 mm</text>
+<circle cx="668.0" cy="217.0" r="4" fill="#ffffff" stroke="#f47230" stroke-width="2"></circle>
+<text x="680.0" y="221.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">steady wind: 38 to 77 mm</text>
+<polygon points="668.0,228.2 672.6,236.6 663.4,236.6" fill="#ffffff" stroke="#f47230" stroke-width="2"></polygon>
+<text x="680.0" y="237.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">gust: 24 mm</text>
+</svg>

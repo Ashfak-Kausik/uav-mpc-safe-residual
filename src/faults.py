@@ -1,8 +1,11 @@
-"""The four mismatches of notebook entry 07, in the simulated plant only. The controller never sees anything here.
+"""The five training faults of notebook entry 07, in the simulated plant only. The controller never sees anything here.
 
 Order of the actuator chain (entry 07, section 1), repeated every plant step:
   clipped command -> one-period computation delay (modelled by the MPC, src/closed_loop.py) -> injected delay
   (plant only, the buffer of src/closed_loop.py) -> motor lag -> mixer -> rigid body with rotor drag and true mass.
+
+The fifth is the centre-of-mass offset (section 11): the state, and so the tracked point, stays that of the geometric centre.
+The test-only faults (section 12) are NOT here: see src/held_out_faults.py.
 
 With no fault the simulator is src/sim_mujoco.MujocoSim, step for step and bit for bit.
 """
@@ -15,7 +18,7 @@ from . import params as P
 from .closed_loop import fly
 from .mixer import wrench_from_thrusts
 from .plant import lag_update
-from .sim_mujoco import GEARS, MujocoSim, build_model, load_spec
+from .sim_mujoco import BODY, GEARS, MujocoSim, build_model, load_spec
 
 # Rotor drag F = -R diag(d, d, d_z) R' v (entry 07, section 4), from Foerster (2015), Appendix A, as derived in entry 01
 # and notebook/checks/params.py: 9.1785e-7 kg/rad times the sum of the rotor speeds, the hover speed of one rotor being
@@ -34,9 +37,11 @@ class Fault:
     lag: float = 1.0             # true motor time constant / modelled one
     delay: float = 0.0           # s, injected delay, a whole number of plant steps
     lag_form: str = "thrust"     # "thrust": the MPC's own form. "speed": the lag acts on rotor speed (section 2)
+    offset: tuple = (0.0, 0.0)   # m, centre of mass seen from the geometric centre: forward, left (section 11)
 
     def __post_init__(self):
-        if self.mass <= 0 or self.drag < 0 or self.lag <= 0 or self.delay < 0 or self.lag_form not in ("thrust", "speed"):
+        if self.mass <= 0 or self.drag < 0 or self.lag <= 0 or self.delay < 0 or self.lag_form not in ("thrust", "speed") \
+                or len(self.offset) != 2:
             raise ValueError(f"not a fault of entry 07: {self}")
 
 
@@ -49,15 +54,23 @@ def speed_lag_update(f, f_cmd, h, tau):
     return P.f_hover * (w + (1 - np.exp(-h / tau)) * (w_cmd - w))**2
 
 
+def inertia_about_com(offset, inertia=P.I_full):
+    """I_C = I_O - m (|r|^2 1 - r r'): parallel-axis theorem, the inertia about the geometric centre kept (entry 07, s.11)."""
+    r = np.array([*offset, 0.0])
+    return inertia - P.m * (r @ r * np.eye(3) - np.outer(r, r))
+
+
 class FaultySim(MujocoSim):
-    """MujocoSim with the mass, drag and lag of a fault. The injected delay is applied by fly_fault, in front of it."""
+    """MujocoSim with the mass, drag, lag and centre-of-mass offset of a fault. The injected delay is applied by fly_fault, in front of it."""
 
     def __init__(self, x0=None, fault=Fault(), h=P.h):
+        if not isinstance(fault, Fault):
+            raise TypeError("only the training faults of entry 07 fly here, not the test-only ones")
         super().__init__(x0, h, mass=fault.mass * P.m)
         self.fault = fault
-        if fault.drag:
+        if fault.drag or any(fault.offset):
             x = self.state()
-            self.model = _with_drag_actuators(h, fault.mass * P.m)
+            self.model = _changed_model(h, fault)
             self.data = mujoco.MjData(self.model)
             self.reset(x)
 
@@ -84,12 +97,21 @@ class FaultySim(MujocoSim):
         return self.state()
 
 
-def _with_drag_actuators(h, mass):
-    """The simulator's model plus three body-fixed actuators that act as linear dampers along the body axes."""
+def _changed_model(h, fault):
+    """The simulator's model with an offset centre of mass, and with three body-fixed actuators that act as linear
+    dampers along the body axes if there is drag.
+
+    The body origin, whose position and velocity MuJoCo's free joint reports, stays the geometric centre. All actuators
+    act at a site there, so MuJoCo itself works out the twist about the centre of mass and the lever terms."""
     spec = load_spec()
-    build_model(spec, h, mass)                                           # applies every override of the nominal plant
+    build_model(spec, h, fault.mass * P.m)                               # applies every override of the nominal plant
+    if any(fault.offset):
+        body, I = spec.body(BODY), inertia_about_com(fault.offset)
+        body.ipos = [*fault.offset, 0.0]
+        body.fullinertia = [I[0, 0], I[1, 1], I[2, 2], I[0, 1], I[0, 2], I[1, 2]]
+    drag_actuators = DRAG_ACTUATORS if fault.drag else ()
     site = spec.actuator("body_thrust").target
-    for i, name in enumerate(DRAG_ACTUATORS):
+    for i, name in enumerate(drag_actuators):
         gear = [0.0] * 6
         gear[i] = 1.0
         spec.add_actuator(name=name, target=site, trntype=mujoco.mjtTrn.mjTRN_SITE, gear=gear,
@@ -97,8 +119,10 @@ def _with_drag_actuators(h, mass):
                           biastype=mujoco.mjtBias.mjBIAS_AFFINE, biasprm=[0.0] * 10,
                           ctrllimited=mujoco.mjtLimited.mjLIMITED_FALSE)
     model = spec.compile()
-    if [model.actuator(i).name for i in range(model.nu)] != [*GEARS, *DRAG_ACTUATORS]:
+    if [model.actuator(i).name for i in range(model.nu)] != [*GEARS, *drag_actuators]:
         raise ValueError("the actuators are not the wrench followed by the drag")
+    if np.abs(model.body(BODY).ipos - [*fault.offset, 0.0]).max() > 1e-15:
+        raise ValueError("the centre of mass is not where the fault puts it")
     return model
 
 

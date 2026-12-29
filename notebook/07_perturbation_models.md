@@ -279,6 +279,110 @@ Section 1 always gave the plant the full inertia matrix, and the nonlinear runs 
 
 ---
 
+## 11. Centre-of-mass offset: the fifth training fault (added 2026-12-29)
+
+**In plain words.** The four rotors push along a line through the geometric centre $O$ of the frame. If the battery sits a little too far forward, the centre of mass $C$ is no longer on that line. The rotors then lift behind the point where the weight hangs, and the nose is pulled down, all the time. It is a **steady twist**. The controller does not know about it.
+
+**Definition.** $\mathbf r = (r_x, r_y, 0)$ is the vector from $O$ to $C$ in body axes: $r_x > 0$ is forward, $r_y > 0$ is left. The total mass stays $m$. The height of $C$ does not change.
+
+**The tracked point stays $O$.** The plan, the measured position and velocity, and every reported error refer to $O$, as they would with motion-capture markers on the frame.
+
+**The equations.** Newton's law holds for $C$, and the turning law is written about $C$. With $\mathbf F$ all forces that act at $O$ (thrust along body z, and drag if there is any), in body axes:
+
+$$m\,\dot{\mathbf v}_C = \mathbf R\,\mathbf F - m g\,\mathbf e_3, \qquad \mathbf I_C\,\dot{\boldsymbol\omega} = \boldsymbol\tau - \mathbf r \times \mathbf F - \boldsymbol\omega \times (\mathbf I_C\,\boldsymbol\omega)$$
+
+$$\dot{\mathbf v}_O = \dot{\mathbf v}_C - \mathbf R\left(\dot{\boldsymbol\omega} \times \mathbf r + \boldsymbol\omega \times (\boldsymbol\omega \times \mathbf r)\right)$$
+
+- **The sign of the twist.** The force acts at $O$, which lies at $-\mathbf r$ as seen from $C$. So its torque about $C$ is $-\mathbf r \times \mathbf F$. For a pure thrust $T$ along body z this is $(-T r_y,\ +T r_x,\ 0)$. Check: $C$ forward gives a positive pitch torque, which is nose down (entry 00). $C$ to the left gives a negative roll torque, which lowers the left side. Both are as expected.
+- **The inertia.** Parallel-axis theorem: $\mathbf I_C = \mathbf I_O - m\left(|\mathbf r|^2\mathbf 1 - \mathbf r\mathbf r^\top\right)$.
+
+**Assumption.** The inertia about the geometric centre $O$ keeps its identified value, $\mathbf I_O = \mathbf I$, and only the reference point moves. What a real shifted battery does to $\mathbf I_O$ depends on its own mass and position, which we do not model. Taken alone, this change of inertia moves the delay limit from 23.02 to 22.73 ms at 3 mm; with the opposite sign it would be 23.27 ms. The effect is small either way.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $O$, $C$ | Geometric centre of the frame, and centre of mass | — |
+| $\mathbf r$, $r_x$, $r_y$ | Vector from $O$ to $C$ in body axes, and its forward and left parts | m |
+| $\mathbf v_O$, $\mathbf v_C$ | Velocity of $O$ and of $C$, world frame | m/s |
+| $\mathbf F$ | Sum of the forces that act at $O$, body axes | N |
+| $\boldsymbol\tau$ | Rotor torque about $O$ (entry 01) | N·m |
+| $\mathbf I_O$, $\mathbf I_C$ | Inertia about $O$ and about $C$ | kg·m² |
+| $\boldsymbol\omega$, $\dot{\boldsymbol\omega}$ | Body rate and its rate of change | rad/s, rad/s² |
+| $T$ | Total thrust | N |
+
+**What is kept, and how large it is.** All four effects are in the plant.
+
+| Effect | Size | Weight |
+|---|---|---|
+| Steady twist $T\,\lvert\mathbf r\rvert$ | 0.284 mN·m per mm at hover, 4.5 % of the largest pitch torque available there. The rotors share it with ±2.19 mN each (offset along x) | **dominates** |
+| Twist changing with thrust | the same twist times $T/(mg)$: 1.00 to 1.06 on the gentle flights, 0.52 to 1.59 on the tilted circle | matters on the tilted circle |
+| Inertia about $C$ | at most 1.6 % smaller (pitch and yaw 1.6 and 0.9 % at 3 mm) | small |
+| Lever, $\dot{\boldsymbol\omega}\times\mathbf r$ | at most 0.025 m/s² at 3 mm on the planned flights, 0.25 % of $g$ | small |
+| Centripetal, $\boldsymbol\omega\times(\boldsymbol\omega\times\mathbf r)$ | at most 0.004 m/s² at 3 mm | negligible, kept |
+
+### The steady error at hover, by hand
+
+**1. At rest the drone is level.** If it stands still, the forces balance, so the thrust is vertical and equals $mg$. There is no tilt and no height error.
+
+**2. The rotors must cancel the twist.** The pitch torque they deliver is $\tau^\star = -mg\,r_x$: nose up against a nose-down twist.
+
+**3. The controller only gives a torque if it sees an error.** Without a limit active the MPC is the linear law $\tau_{\text{cmd}} = -(k_x\hat x + k_v\hat v + k_\theta\hat\theta + k_\omega\hat\omega + k_\tau\hat\tau)$, acting on the state it *predicts* one period ahead. It knows the torque it sends, $\hat\tau = \tau^\star$, but not that the twist cancels it. So it expects the drone to start turning:
+
+$$\hat\omega = \frac{\tau^\star\Delta t}{I_{yy}}, \qquad \hat\theta = \frac{\tau^\star\Delta t^2}{2 I_{yy}}, \qquad \hat v = \frac{g\,\tau^\star\Delta t^3}{6 I_{yy}}, \qquad \hat x = e_x + \frac{g\,\tau^\star\Delta t^4}{24 I_{yy}}$$
+
+It then works against its own torque. The position error has to be large enough to overrule that as well.
+
+**4. Put it in and solve for the error**, with $\tau_{\text{cmd}} = \tau^\star$:
+
+$$e_x = \frac{mg\,r_x}{k_x}\left(1 + k_\tau + \frac{k_\omega\Delta t}{I_{yy}} + \frac{k_\theta\Delta t^2}{2I_{yy}} + \frac{k_v\,g\,\Delta t^3}{6I_{yy}} + \frac{k_x\,g\,\Delta t^4}{24I_{yy}}\right)$$
+
+**5. Numbers for 1 mm.** $mg\,r_x = 2.845\times10^{-4}$ N·m and $k_x = 0.02419$ N·m/m. The bracket is $1 + 3.097 + 1.227 + 0.065 + 0.001 + 0.000 = 5.391$. So $e_x = 0.01176 \times 5.391 = \mathbf{63.4}$ **mm per mm of offset**, forward for a forward offset. Along y the inertia differs slightly: **63.6 mm per mm**. The two axes add independently: 1 mm on the diagonal gives (44.8, 45.0) mm.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\tau^\star$ | Pitch torque that cancels the twist | N·m |
+| $k_x, k_v, k_\theta, k_\omega$ | Pitch torque of the MPC per unit of position, velocity, pitch and pitch rate: 0.02419, 0.01143, 0.02177, 0.002044 | N·m/m, N·s, N·m, N·m·s |
+| $k_\tau$ | The same per unit of delivered pitch torque: 3.097 | none |
+| $\hat x, \hat v, \hat\theta, \hat\omega, \hat\tau$ | State the MPC predicts one period ahead | m, m/s, rad, rad/s, N·m |
+| $e_x$ | Steady position error of $O$ along x | m |
+| $\Delta t$, $I_{yy}$ | Control period, and the MPC's pitch inertia | s, kg·m² |
+
+**What this says.** One millimetre costs as much as 12 % of extra mass, but sideways. The loop is soft in position, because its weights allow 0.1 m of error, and most of the error (4.4 of 5.4 parts) comes from the controller resisting its own torque.
+
+---
+
+## 12. Four test-only faults (added 2026-12-29)
+
+**In plain words.** These faults are kept away from everything that learns or is tuned (decisions.md, 2026-12-29). They ask one question later: what happens when something appears that nobody trained for? They act in the plant only, one at a time.
+
+- **Wind.** A side force along world $+y$ (to the left), $\mathbf F_w = s_w\,mg\,\mathbf e_y$, on the centre of mass. *Steady* with $s_w$ = 3.5 % or 7 %. *Gust*: $s_w = 7\,\%\cdot\sin(2\pi t)$, once per second, pushing left and right in turn. It is a given force, not a moving air mass, so it does not depend on the drone's speed.
+- **Weak battery.** All rotors settle at $\eta f_{\text{cmd}}$, with $\eta$ = 0.9 or 0.8. The factor is on the command, in front of the motor lag, so the flight starts from true hover and the thrust then sags. The highest thrust that can be delivered falls to $\eta f_{\max}$.
+- **One weak rotor.** The same with $\eta$ = 0.95 or 0.9 on rotor 1 only, the front-left one (entry 01).
+- **Wrong inertia.** The whole matrix is $s_I\mathbf I$, with $s_I$ = 0.7 or 1.3. Mass and centre of mass are unchanged.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf F_w$, $s_w$ | Wind force, and its size in weights | N, none |
+| $\mathbf e_y$ | Unit vector to the left, world frame | none |
+| $\eta$ | Delivered over commanded thrust, once the lag has settled | none |
+| $f_{\text{cmd}}$, $f_{\max}$ | Commanded rotor thrust, and its ceiling | N |
+| $s_I$ | True inertia over the identified one | none |
+
+**The steady errors at hover, by hand**, with the law and the gains of section 11:
+
+- **Wind.** At rest the drone leans into the wind by $\theta \approx s_w$ rad. The controller sees a lean, wants to remove it, and predicts that the drone will move that way. The position error has to balance both: $e = s_w\left(k_\theta + k_v g\,\Delta t + \tfrac12 k_x g\,\Delta t^2\right)/k_x$, which is **9.46 mm per 1 % of the weight**: 33 mm at 3.5 % and 66 mm at 7 %. It is pushed the way the wind blows.
+- **Weak battery.** The commands must be higher by $\Delta T = mg(1/\eta - 1)$, and the controller only commands more if the drone is low. With the vertical gains $k_z = 0.9322$ N/m, $k_{vz} = 0.3482$ N·s/m and $k_T = 0.5998$: $e_z = -\Delta T\left(1 + k_T + k_{vz}\Delta t/m + \tfrac12 k_z\Delta t^2/m\right)/k_z$. That is **−58.4 mm at 90 %** and **−131.3 mm at 80 %**, like 11 % and 25 % of extra mass.
+- **One weak rotor.** It is a twist and a small loss of lift together. At 95 % the missing 3.7 mN twist the body like a centre of mass that is 0.43 mm too far forward and to the left, so about 27 mm on each axis, and 7 mm down.
+- **Wrong inertia.** No error at hover, because nothing turns. It changes how the drone answers.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $e$, $e_z$ | Steady position error sideways, and in height | m |
+| $\theta$ | Lean into the wind | rad |
+| $\Delta T$ | Extra total thrust that must be commanded | N |
+| $k_z$, $k_{vz}$, $k_T$ | Total thrust of the MPC per unit of height, climb rate and delivered thrust | N/m, N·s/m, none |
+
+---
+
 ## What this entry commits us to, and what is open
 
 **Committed.**
@@ -291,7 +395,7 @@ Section 1 always gave the plant the full inertia matrix, and the nonlinear runs 
 - **The admissible set Θ:** the verified-stable grid points of section 7. Stress tests are the unstable ones.
 
 **Deferred, noted, not forgotten.**
-- Per-rotor lag spread, off-centre payloads (inertia and centre-of-mass changes), and wind.
+- Per-rotor lag spread, off-centre payloads (inertia and centre-of-mass changes), and wind. *(2026-12-29: the centre-of-mass offset is now in, section 11; wind is in as a test-only fault, section 12.)*
 - A certified (not swept) closed-loop gain over Θ: entry 10.
 - Trajectory-tracking (ramp) versions of the drag and mass predictions, once entry 08 fixes the reference formulation.
 
