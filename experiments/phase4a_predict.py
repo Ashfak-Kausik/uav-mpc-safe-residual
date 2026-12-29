@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "notebook" / "checks"))
 from exactff08 import exact_motion, planned_parts  # noqa: E402
 from linmodel import NU, continuous, f_hover, zoh  # noqa: E402
 from mpc06 import A_LAG, Ad, Bd, N  # noqa: E402
-from realiz09 import G, ROW_KIND, TrajQP, affine_U, h_vec  # noqa: E402
+from realiz09 import G, POS_COLS, ROW_KIND, TrajQP, affine_U, h_vec  # noqa: E402
 from ref08 import closed_loop_traj, flat_window, rho  # noqa: E402
 
 KIND = np.array([k.rstrip("+-") if k[:4] in ("rate", "tilt") else k for k in ROW_KIND])      # box+, box-, rate, tilt, alt
@@ -107,6 +107,7 @@ def predict(job):
     speeds, so that the force on the vehicle is exact and only its rotation is still linear.
     A fifth entry (Phase 4A-2) says whether to start from the 1 mm offset; without it, only the unstable points do.
     A sixth entry (Phase 4A-2) is a phase4a2_model.Effect: offset, weak rotors, inertia, wind. Only with "force".
+    A seventh entry (Phase 4B) is a correction as in closed_loop.fly: a constant (4,) or a function of time.
     """
     name, f, split, *turned = job
     plan, seconds = plan_of(name, f)
@@ -134,6 +135,16 @@ def predict(job):
     fhat, flying, cmds = np.zeros(NU), np.zeros(NU), []
     err, tilt, lean_of, rows, lost = np.zeros((n, 3)), np.zeros(n), np.zeros((n, 2)), [], None
     top, low, qp, first = 0.0, 0.0, None, None
+    correction = turned[3] if len(turned) > 3 else None
+
+    def window(k):
+        flat = flat_window(D, k + 1)
+        if correction is not None:                                 # position and yaw entries of the window only
+            flat = flat.copy()
+            shift = correction(k * DT) if callable(correction) else correction
+            flat[POS_COLS] += np.broadcast_to(shift, (N + 1, 4)).ravel()
+        return flat
+
     kinds = ("box+", "box-", "rate", "tilt", "alt")
     for k in range(n):
         x = effect.seen(Xe[k] + d) if effect else Xe[k] + d
@@ -143,12 +154,12 @@ def predict(job):
             lost, err, tilt = k * DT, err[:k], tilt[:k]
             break
         xt = Ad @ (np.r_[x[:12], fhat] - Xc[k]) + Bd @ (flying - Uc[k])
-        V = affine_U(xt, flat_window(D, k + 1))
+        V = affine_U(xt, window(k))
         uc, tc = Uc[k + 1:k + 1 + N].ravel(), Xc[k + 2:k + 2 + N, 6:8].ravel()
         beyond = G @ V > h_vec(xt, flying, uc, tc) + 1e-9
         if beyond.any():
             qp = qp or TrajQP()
-            z, flag = qp.solve(xt, flying, flat_window(D, k + 1), uc, tc)
+            z, flag = qp.solve(xt, flying, window(k), uc, tc)
             assert flag in (1, 2), (label(f), k, flag)
             V = z[:-2]
             beyond = h_vec(xt, flying, uc, tc) - G @ V < 1e-7       # soft rows: at or past the limit

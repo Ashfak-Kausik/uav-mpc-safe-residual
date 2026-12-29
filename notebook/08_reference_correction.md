@@ -435,6 +435,49 @@ All sizes are within the accepted ranges.
 
 ---
 
+## 9. The oracle on the nonlinear plant (2026-12-29, Phase 4B)
+
+*Written before the flights. The code is [src/oracle.py](../src/oracle.py), the predictions are in [phase4b_predictions.md](../experiments/phase4b_predictions.md).*
+
+**Why the oracle can never be used on a real drone.** Four reasons, and each is enough on its own:
+1. **It is told the fault.** Its response matrix $\mathbf S$ and its uncorrected path $\mathbf y_0$ are computed with the true mass, drag, lag, delay or offset. On a real drone these are exactly the unknowns.
+2. **It knows the future.** The correction at one moment depends on errors that come later, more than a second later for a delay. A real drone knows its plan ahead of time, but not its errors.
+3. **It is made for one flight.** One plan, one fault, one duration. Change any of them and it must be computed again.
+4. **The iterated oracle has already flown the flight.** It learns from the path flown with the same fault, from the same start, without wind or noise. A real flight never repeats like that.
+
+**What it is for.** It answers a question that must come before any learning: *if the correction were perfect, how much could be gained by moving the target?*
+- **It is a yardstick.** A learned correction works through the same entrance. Where even the oracle leaves an error, no network will remove it through this entrance, and the error must be dealt with in another way.
+- **It separates two causes.** The oracle does not react to the state, so it cannot change the closed loop (section 1). If it makes a flight worse, the extra feedback path cannot be the reason. What is left is the limits of the rotors and of the tilt, or the difference between the linear loop and the real vehicle.
+- **It shows where learning is pointless.** Where one constant shift does as well as the oracle, an ordinary integral action does the job.
+- **It is a teacher.** Its corrections are what a residual would later be trained to imitate.
+
+**It is not a proven optimum.** It is the best correction for the *linear* loop, at the price $\lambda$. The iterated oracle improves it with the flown path, a fixed number of times. A better correction may exist, above all where limits are active.
+
+**What changes against section 3.** Only the loop that $\mathbf y_0$ comes from. The frozen controller has the exact feedforward of section 8, and the plant gets the matching known part $\mathbf n(t)$:
+
+$$\dot{\mathbf x} = \mathbf A_f\,\mathbf x + \mathbf B_f\,\mathbf u(t - D) + \mathbf c_f + \mathbf n(t), \qquad \mathbf n(t) = \dot{\mathbf x}_e - \mathbf A\,\mathbf x_e - \mathbf B\,\mathbf u_e .$$
+
+$\mathbf n$ is what the linear model leaves out of the exact planned motion. It comes from the plan and is the same with and without a fault. Without a fault the plan is then flown with the known 0.06 mm of the held feedforward, not with an error that the real controller does not have. $\mathbf S$ is unchanged, because $\mathbf n$ does not depend on the correction. The definition, $\lambda$ and the corrected samples are those of section 3.
+
+| Symbol | Meaning | Units |
+|---|---|---|
+| $\mathbf A_f$, $\mathbf B_f$ | Hover matrices of the vehicle with the fault (entry 07) | mixed |
+| $\mathbf A$, $\mathbf B$ | The same without a fault, full inertia | mixed |
+| $\mathbf c_f$ | Constant push or twist of the fault at hover thrust: mass, or centre-of-mass offset | mixed |
+| $\mathbf n(t)$ | Known part of the planned motion that is not linear | mixed |
+| $\mathbf x_e$, $\mathbf u_e$ | Exact planned state and command (section 8) | mixed, N |
+| $D$ | Injected delay | s |
+
+**The two other corrections.**
+- **Constant.** One shift $\Delta\mathbf r_c$ for the whole flight, by least squares over the scored part, without $\lambda$: three numbers need no regularisation.
+- **Iterated oracle.** With $\mathbf e_i$ the position error of flight $i$ and $\mathbf G = (\mathbf S^\top\mathbf S + \lambda\mathbf I)^{-1}\mathbf S^\top$,
+
+$$\Delta\mathbf r_{i+1} = \Delta\mathbf r_i - s_i\,\mathbf G\,\mathbf e_i , \qquad i = 0 \dots 3 .$$
+
+The step $s_i$ is 1. A flight whose interior error is not smaller is discarded, and the next repeat starts from the best correction with half the step. The constant is improved in the same way, as often.
+
+---
+
 ## What this entry commits us to, and what is open
 
 **Committed.**
