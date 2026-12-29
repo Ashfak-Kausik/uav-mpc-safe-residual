@@ -5,13 +5,13 @@ import sys
 import numpy as np
 import pytest
 
-from src.plans import Circle, Figure8, Hover, Line, Step, make_plan
+from src.plans import Circle, Figure8, Hover, Line, Step, TiltedCircle, make_plan
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "notebook" / "checks"))
 import ref08  # noqa: E402
 
 ORIGIN = dict(p0=(0, 0, 0, 0))
-SMOOTH = [Line(1.0, 1.0), Circle(0.5, 3.0, 1.5), Figure8(0.28, 3.0, 1.5)]
+SMOOTH = [Line(1.0, 1.0), Circle(0.5, 3.0, 1.5), Figure8(0.28, 3.0, 1.5), TiltedCircle(0.15, 0.5, 2.0, 2.0)]
 
 
 @pytest.mark.parametrize("plan, notebook", [(Line(1.0, 1.0, **ORIGIN), ref08.traj_ramp()),
@@ -45,6 +45,14 @@ def test_circle_geometry():
     assert np.allclose(f[:, 2, :2], -w**2 * radial)
     assert (radial[:, 0] * f[:, 1, 1] - radial[:, 1] * f[:, 1, 0] > 0).all()
     assert np.all(f[:, 0, 2] == 3.0) and np.all(f[:, 0, 3] == 0.4) and not f[:, 1:, 2:].any()
+
+
+def test_tilted_circle_is_the_registered_candidate():
+    """After the fade: x = r sin(wt), y = r (cos(wt) - 1), z = 1 + h sin(wt) (phase4a_aggressive_predictions.md)."""
+    t = np.linspace(2.1, 9, 60)
+    f = TiltedCircle(0.15, 0.5, 2.0, 2.0).flat(t)[:, 0]
+    s, c = np.sin(np.pi * t), np.cos(np.pi * t)
+    assert np.allclose(f, np.column_stack([0.15 * s, 0.15 * (c - 1), 1 + 0.5 * s, 0 * t]), rtol=0, atol=1e-12)
 
 
 def test_hover_and_start_points():

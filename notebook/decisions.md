@@ -361,6 +361,13 @@ For the frozen controller, position RMS over the interior (without the first 1.5
 - **Zero fault means zero change.** With no fault, the plant is the committed MuJoCo interface, and its flights are bit-identical to those of Phase 3c (tested).
 - **Drag in MuJoCo.** MuJoCo's own fluid drag stays off (decision of 2026-12-22). The rotor drag of entry 07 is applied by three extra body-fixed actuators whose force is minus the drag coefficient times the velocity along each body axis. MuJoCo then evaluates it at every Runge-Kutta stage, as `plant07.py` does. They exist only when there is drag.
 
+## 2026-12-29 — The tilted circle is the aggressive flight; how lag and delay costs are stated
+
+- **The tilted circle is a committed flight** (`[flights.tilted_circle]` in [configs/phase3_nominal.toml](../configs/phase3_nominal.toml)): $x = 0.15\sin wt$, $y = 0.15(\cos wt - 1)$, $z = 1 + 0.5\sin wt$ m, period 2 s, 2 s fade-in, 9 s. It was chosen from the plan only. It comes within 5 mN per rotor of the thrust ceiling without a fault. The controller stays frozen.
+- **Its no-fault error floor is 0.42 mm and its simulator error 0.25 mm** ($h$ = 1 ms). The claim rule of 2026-12-29 applies with these two numbers.
+- **Lag ×0.15 stays "unstable, not lost"** and is left out of later comparisons of corrections.
+- **Wording.** "Lag and delay cost little tracking" is always said with "on the gentle flights of the grid". On the tilted circle they cost 5 to 41 mm, as much as drag ([phase4a2_results.md](../experiments/phase4a2_results.md)).
+
 ## 2026-11-12 — Critical open problem before entry 05 and beyond: F-2
 
 **The reference correction for a dynamic (zero-DC) mismatch is undefined.** The proposal maps the predicted mismatch to "the reference offset that cancels it at steady state". Motor-lag error and delay do not move the equilibrium (entry 04), so they have no steady-state effect, and such a map has nothing to cancel for them. It either does nothing, or, through a noisy prediction, injects a purely state-dependent signal that adds loop gain.

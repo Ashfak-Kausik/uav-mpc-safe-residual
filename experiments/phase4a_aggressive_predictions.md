@@ -1,6 +1,6 @@
 # One more aggressive flight: candidates and registered predictions (2026-12-29)
 
-**Not flown.** Everything here comes from the plan and from the linear prediction with limits. Made with `phase4a_aggressive.py`, after the grid of Phase 4A was flown at 1 ms.
+**Written before the flight.** (Flown since: [`phase4a2_results.md`](phase4a2_results.md). The predictions below are unchanged.) Everything here comes from the plan and from the linear prediction with limits. Made with `phase4a_aggressive.py`, after the grid of Phase 4A was flown at 1 ms.
 
 ## Why a new flight
 

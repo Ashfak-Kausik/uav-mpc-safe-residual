@@ -38,19 +38,19 @@ No correction of any kind. The controller is frozen and does not know about the 
 The margin is the extra injected delay the loop can still take with the fault present, computed the same way for every point (`phase4a_margin.py`: linear loop at hover, full inertia, continuous time). Twelve hover flights just inside and just outside six of these margins settle or grow as computed.
 
 - **Mass and drag cost tracking, and almost no margin.** On the figure-8 they cost 11 to 161 mm. Mass leaves the whole 23.02 ms, and even drag ×16 takes only 0.48 ms.
-- **Delay and motor lag cost margin, and little tracking.** They cost at most 2.05 mm, but leave as little as 3.0 ms (20 ms of delay) and 4.5 ms (lag ×0.3).
+- **Delay and motor lag cost margin, and little tracking on the gentle flights of the grid.** There they cost at most 2.05 mm, but leave as little as 3.0 ms (20 ms of delay) and 4.5 ms (lag ×0.3).
 - **No single fault costs much of both. The combinations do**: they take the tracking cost of their mass and drag, and the margin cost of their lag and delay.
 
-So the faults do split into two groups, with a gap in tracking cost on every moving flight. On the figure-8 it lies between 2.05 mm (lag ×2) and 11.0 mm (drag ×1). Three limits of that statement:
+So the faults do split into two groups on the gentle flights of the grid, with a gap in tracking cost on every moving flight of it. On the figure-8 it lies between 2.05 mm (lag ×2) and 11.0 mm (drag ×1). Three limits of that statement:
 - **Not every lag error costs margin.** Lag ×1.3 leaves 23.26 ms, slightly more than no fault, and ×1.5 leaves 22.14 ms. The large losses come from a faster motor (×0.3 to ×0.7) and from ×2.
 - **For the delay fault the margin cost is partly built in.** The margin is itself measured in delay, so $D$ ms of delay uses up exactly $D$ ms of it.
-- **"Little tracking" is not "none".** Lag and delay errors are 3 to 32 times the floor on the figure-8, so they are real effects.
+- **"Little tracking on the gentle flights of the grid" is not "none".** Lag and delay errors are 3 to 32 times the floor on the figure-8, so they are real effects. Nothing here says that they stay small on a faster flight.
 
 ### Does saturation occur on these flights?
 
 **The rotor and rate limits: never at a stable point.** The tightest is mass ×1.3 on the line, with 17.5 mN per rotor left to the ceiling (48.9 mN at hover). **The tilt limit: at one point**, drag ×16 on the line, active in 468 of 600 periods. Holding 1 m/s there needs 22.6° and the limit is 20.05°, so the drone falls steadily behind. All unstable points reach the rotor and rate limits.
 
-These flights therefore cannot test the saturation mechanism of research question 1. A more aggressive flight, `tilted_circle`, is proposed from the plan only and its predictions are registered in [`phase4a_aggressive_predictions.md`](phase4a_aggressive_predictions.md). **It has not been flown.**
+These flights therefore cannot test the saturation mechanism of research question 1. A more aggressive flight, `tilted_circle`, is proposed from the plan only and its predictions are registered in [`phase4a_aggressive_predictions.md`](phase4a_aggressive_predictions.md). It was flown afterwards: [`phase4a2_results.md`](phase4a2_results.md).
 
 ### How much error is there for a correction to remove?
 
@@ -62,7 +62,7 @@ These flights therefore cannot test the saturation mechanism of research questio
 | Delay | 0.19 to 0.79 mm | 3 to 12 times | nothing |
 
 - For mass and drag almost the whole error is there to be removed.
-- For lag and delay there is at most 2 mm to gain, while the margin is already reduced. This is the case where a correction that reacts to the state has the least to win and the most to lose.
+- For lag and delay there is at most 2 mm to gain on the gentle flights of the grid, while the margin is already reduced. This is the case where a correction that reacts to the state has the least to win and the most to lose.
 - This is the most that *could* be removed. How much a correction *does* remove is a question for the oracle.
 
 ## 3. One figure per fault
@@ -104,7 +104,7 @@ The whole grid was repeated with a 0.5 ms plant step (`phase4a_halfstep.py`), in
 |---|---|
 | Which points are stable (126) and unstable (32) | yes, all |
 | Tracking cost of every stable point | yes: at most 1.7 % and 0.07 mm of change |
-| Two groups of faults | yes: the gap is about a thousand times larger than the change |
+| Two groups of faults, on the gentle flights of the grid | yes: the gap is about a thousand times larger than the change |
 | No rotor or rate limit at a stable point; tilt limit only at drag ×16 on the line | yes |
 | F7 failed in part, at the same eight points; all other predictions hold | yes |
 | Lag ×3, ×4 and delay from 30 ms lose control | yes; the times move by up to 1.1 s |
@@ -118,8 +118,8 @@ The whole grid was repeated with a 0.5 ms plant step (`phase4a_halfstep.py`), in
 | F1 | Mass: about 52.5 mm per 10 %, no active limit | 52.5 to 53.9 mm per 10 %, none | holds |
 | F2 | Drag: 0 at hover, tens to hundreds of mm in motion | 0; 11 to 518 mm | holds |
 | F3 | Drag ×16 on the line is the only stable point with an active limit | tilt, 468 of 600 periods (465 predicted) | holds |
-| F4 | Lag ×0.3 to ×2: at most 2 mm | at most 2.05 mm | holds |
-| F5 | Delay to 20 ms: at most 0.8 mm | at most 0.79 mm | holds |
+| F4 | Lag ×0.3 to ×2: at most 2 mm (on the gentle flights of the grid) | at most 2.05 mm | holds |
+| F5 | Delay to 20 ms: at most 0.8 mm (on the gentle flights of the grid) | at most 0.79 mm | holds |
 | F6 | The rotor-speed form costs the same as the thrust form | within 0.02 mm | holds |
 | F7 | 32 of 36 combinations stable; RMS within 3 % | verdicts right; 8 RMS values up to 3.7 % off | **failed in part** |
 | F8 | Lag ×0.15 does not crash; ×3, ×4 and delay from 30 ms do | as predicted | holds |
