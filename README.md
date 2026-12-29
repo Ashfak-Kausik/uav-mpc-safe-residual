@@ -2,7 +2,7 @@
 
 **Safe Adaptive Dynamic Programming for Supervising Residual-Augmented Quadrotor MPC**
 
-> **Status:** Phase 1 of 8 complete: first-principles dynamics (notebook 00 to 04), audited and corrected ([`notebook/99_audit.md`](notebook/99_audit.md)), with design decisions logged in [`notebook/decisions.md`](notebook/decisions.md). In progress: the theory entries (05 to 10 of 05 to 15 are written), Phase 2 (the MuJoCo plant is built and verified; RotorPy is next) and Phase 3 (the nominal MPC is built, flies hover, step, line, circle and figure-eight in MuJoCo with 0.065 mm RMS on the figure-eight, and is frozen since 2026-12-29). No network or supervisor code exists yet. See [Roadmap](#8-roadmap-and-status).
+> **Status:** Phase 1 of 8 complete: first-principles dynamics (notebook 00 to 04), audited and corrected ([`notebook/99_audit.md`](notebook/99_audit.md)), with design decisions logged in [`notebook/decisions.md`](notebook/decisions.md). In progress: the theory entries (05 to 10 of 05 to 15 are written), Phase 2 (the MuJoCo plant is built and verified; RotorPy is next), Phase 3 (the nominal MPC is built, flies hover, step, line, circle and figure-eight in MuJoCo with 0.065 mm RMS on the figure-eight, and is frozen since 2026-12-29) and Phase 4 (4A done: what mass, drag, motor lag and delay do to the frozen controller without any correction, [results](experiments/phase4a_results.md)). No oracle, network or supervisor code exists yet. See [Roadmap](#8-roadmap-and-status).
 
 A learned residual model can make a quadrotor model predictive controller (MPC) better, leave it unchanged, or make it worse. This project asks **how much of a learned correction the controller should use at each moment**, and whether that decision can itself be learned with a guarantee that it does not degrade the nominal design.
 
@@ -213,7 +213,7 @@ Each phase has an understanding gate (the reasoning can be explained in plain la
 | 1b | Theory before code: discretization (05), nominal MPC (06), perturbation models (07), reference shaping (08), realizability ratio (09), loop-gain bound (10), barrier bound (11), soft-layer problem (12), safe policy improvement (13), theorems (14), baselines and evaluation protocol (15) | | **In progress** (05 to 10 written; 11 to 15 to do) |
 | 2 | Simulator interface for the Crazyflie 2.1+ (MuJoCo with rotor-level actuation, RotorPy); command and response validation against the derived equations | | **In progress** (reference plant and MuJoCo interface done and verified; RotorPy to do) |
 | 3 | Trajectory-tracking MPC, built term by term; validation on hover, line, circle, figure-eight | | **Flown in MuJoCo; controller frozen** ([results](experiments/phase3c_results.md), [decision](notebook/decisions.md)); on-board solve time not measured |
-| 4 | Mismatch characterization; reference-level injection of an oracle correction | RQ1 | Planned |
+| 4 | Mismatch characterization; reference-level injection of an oracle correction | RQ1 | **In progress**: 4A done, faults without correction ([results](experiments/phase4a_results.md)). Mass and drag cost tracking (11 to 161 mm on the figure-eight) and almost no stability margin; lag and delay cost margin and at most 2 mm. No rotor saturation at any stable point. Oracle to do |
 | 5 | Residual ensemble with uncertainty; reference-shift mapping; trajectory-level holdouts | | Planned |
 | 6 | Hard layer: realizability ratio, closed-loop gain and small-gain bound, barrier bound; regime map; Target Result 1 | RQ2 | Planned |
 | 7 | ADP soft layer with the safe policy improvement step; baselines; Target Result 2 | RQ3, RQ4 | Planned |
@@ -234,12 +234,15 @@ uav-mpc-safe-residual/
 ├── README.md
 ├── requirements.txt            pinned Python packages
 ├── pytest.ini
-├── configs/                    settings of the Phase 3 flights
+├── configs/                    settings of the flights
 ├── src/                        reference plant (plant, mixer, rotation, params), MuJoCo interface (sim_mujoco), plans,
-│                               nominal MPC (linear_model, nominal_mpc), closed-loop runner and loop analysis
-├── tests/                      standing tests of both plants, the plans, the MPC and the closed loop
+│                               nominal MPC (linear_model, nominal_mpc), closed-loop runner, loop analysis, and the
+│                               faults of the plant (faults: mass, drag, motor lag, delay)
+├── tests/                      standing tests of both plants, the plans, the MPC, the closed loop and the faults
 ├── experiments/                Phase 3, 3b and 3c: predictions, flight scripts and results (phase3c_results.md is current);
-│                               view_flight.py: watch the controller fly; view_sim.py: open-loop command responses
+│                               Phase 4A: phase4a_predictions.md, phase4a_results.md, every point in phase4a_points.md,
+│                               the next flight in phase4a_aggressive_predictions.md, figures/;
+│                               view_flight.py: watch the controller fly, with and without faults; view_sim.py: open-loop command responses
 ├── third_party/                unmodified Menagerie Crazyflie model (MIT), with its source commit
 └── notebook/
     ├── 00_state_and_frames.md
@@ -280,7 +283,7 @@ PYTHONPATH= LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libstdc++.so.6 .venv313/bin/pyt
 Planned, added as each phase begins:
 
 ```
-src/           RotorPy interface, reference shaping, perturbations, realizability,
+src/           RotorPy interface, reference shaping, realizability,
                residual ensemble, supervisor (hard and soft layers), harness
 configs/       one configuration file per reproducible run
 experiments/   sweep specifications (regime map, oracle tests, stress tests)
@@ -304,7 +307,7 @@ tests/         supervisor invariants
 These are tracked here so that they are settled by evidence and not by assumption.
 
 - *Resolved in notebook 08:* the correct reference correction for a mismatch with no steady-state effect (motor-lag error, delay). It is the oracle correction along the trajectory, zero on set-points.
-- Which mechanism dominates under motor-lag error and delay at the reference injection point: saturation or loop gain? The linear analysis predicts that on smooth trajectories these mismatches cost only about a millimetre of tracking, and MuJoCo confirms it for delay (0.8 mm at 20 ms on the figure-eight). Such effects are measured only as paired flights, with and without the fault. A learned correction can then gain little, while its state dependence can cost stability margin. Phase 4 tests this with the oracle on the nonlinear plant.
+- Which mechanism dominates under motor-lag error and delay at the reference injection point: saturation or loop gain? The linear analysis predicts that on smooth trajectories these mismatches cost only about a millimetre of tracking, and MuJoCo confirms it (at most 0.8 mm for delays up to 20 ms and 2.1 mm for a lag error of ×0.3 to ×2, on the figure-eight). Such effects are measured only as paired flights, with and without the fault. A learned correction can then gain little, while its state dependence can cost stability margin. Phase 4 tests this with the oracle on the nonlinear plant.
 - *Measured in notebook 10:* the small-gain bound over a fixed mismatch set. The loop gain is 1.07 nominally and 16.6 at the worst admissible combination, and for linear corrections the bound is only 1.07–2.9× conservative. The generic product with a network Lipschitz constant is nearly vacuous (trust ≤ 0.25 where 4.8 or more is safe); the structured bound allows full trust everywhere tested. Still open: how much narrowing the mismatch set online recovers, and how well the linear bound covers the nonlinear plant.
 - *Measured in notebook 09:* the realizability ratio's error. Against the physical linear-program answer it is within 0.048 and never above it. Against the exact transmission ratio it is exact without active constraints, but over-optimistic in about a quarter of aggressive cases with constraints active. Still open: its on-board cost, and its behaviour on the nonlinear plant with the oracle corrections.
 - How much plan preview the learned correction needs. With about 0.5 s of preview the oracle removes 93 % of the error caused by a 20 ms delay. A correction computed from past errors alone makes tracking worse.

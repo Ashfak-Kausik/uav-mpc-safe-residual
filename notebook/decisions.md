@@ -353,6 +353,14 @@ For the frozen controller, position RMS over the interior (without the first 1.5
 - **Lag and delay are still measured only as paired flights** (decision of 2026-12-28). The no-fault errors quoted there, 2.6 and 10.9 mm, belong to earlier settings; the rule stands.
 - For scale: a 10 ms delay costs 0.387 mm on the figure-8 and 0.139 mm on the circle.
 
+## 2026-12-29 — `src/` opened for the fault models of entry 07 (Phase 4A)
+
+- **Decision.** The four mismatches of entry 07 may now be written in `src/`, in the **plant only**: mass, rotor drag, motor lag (thrust form, with the rotor-speed form as a separate variant) and injected delay, alone and combined.
+- **What stays closed.** The oracle correction, the residual and the supervisor. No code for any of them may enter `src/`.
+- **The controller is frozen and never knows about a fault.** No fault parameter reaches `src/nominal_mpc.py`, and its files do not change in this phase.
+- **Zero fault means zero change.** With no fault, the plant is the committed MuJoCo interface, and its flights are bit-identical to those of Phase 3c (tested).
+- **Drag in MuJoCo.** MuJoCo's own fluid drag stays off (decision of 2026-12-22). The rotor drag of entry 07 is applied by three extra body-fixed actuators whose force is minus the drag coefficient times the velocity along each body axis. MuJoCo then evaluates it at every Runge-Kutta stage, as `plant07.py` does. They exist only when there is drag.
+
 ## 2026-11-12 — Critical open problem before entry 05 and beyond: F-2
 
 **The reference correction for a dynamic (zero-DC) mismatch is undefined.** The proposal maps the predicted mismatch to "the reference offset that cancels it at steady state". Motor-lag error and delay do not move the equilibrium (entry 04), so they have no steady-state effect, and such a map has nothing to cancel for them. It either does nothing, or, through a noisy prediction, injects a purely state-dependent signal that adds loop gain.

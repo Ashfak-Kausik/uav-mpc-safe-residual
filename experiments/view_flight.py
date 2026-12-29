@@ -1,4 +1,4 @@
-"""Watch the nominal MPC fly in the MuJoCo viewer. Each flight is computed first with src.closed_loop.fly() and
+"""Watch the nominal MPC fly in the MuJoCo viewer. Each flight is computed first with src.faults.fly_fault() and
 configs/phase3_nominal.toml; the window then only replays the logged states, at real speed, looping until it is closed.
 
   python experiments/view_flight.py                      all flights
@@ -21,28 +21,38 @@ import zlib
 import mujoco
 import numpy as np
 
-from phase3_common import CONFIG, P, design_from, flight_from, fly, start_offset, start_state
+from phase3_common import CONFIG, design_from, flight_from, start_offset, start_state
 from src.closed_loop import score
+from src.faults import Fault, fly_fault
 from src.nominal_mpc import NominalMPC
 from src.plant import POS, QUAT
-from src.sim_mujoco import MODEL_XML, MujocoSim, build_model
+from src.sim_mujoco import MODEL_XML, build_model
 
-# name: (plan in the configuration, text on screen, mass ratio, injected delay [s], start offset, stop at this error [m])
+# name: (plan in the configuration, text on screen, fault of the plant (entry 07), start offset, stop at this error [m])
 STOP = CONFIG["sim"]["stop_position_error"]
 FLIGHTS = {
-    "hover": ("hover", "no fault", 1.0, 0.0, False, STOP),
-    "figure8": ("figure8", "no fault", 1.0, 0.0, False, STOP),
-    "circle": ("circle", "no fault", 1.0, 0.0, False, STOP),
-    "line": ("line", "no fault", 1.0, 0.0, False, STOP),
-    "mass10": ("figure8", "+10 % mass", 1.1, 0.0, False, STOP),
-    "mass20": ("figure8", "+20 % mass", 1.2, 0.0, False, STOP),
-    "delay20": ("figure8", "20 ms injected delay", 1.0, 0.020, False, STOP),
-    "delay30": ("hover", "30 ms injected delay, 1 mm start offset", 1.0, 0.030, True, 1.0),
+    "hover": ("hover", "no fault", Fault(), False, STOP),
+    "figure8": ("figure8", "no fault", Fault(), False, STOP),
+    "circle": ("circle", "no fault", Fault(), False, STOP),
+    "line": ("line", "no fault", Fault(), False, STOP),
+    "mass10": ("figure8", "+10 % mass", Fault(mass=1.1), False, STOP),
+    "mass20": ("figure8", "+20 % mass", Fault(mass=1.2), False, STOP),
+    "delay20": ("figure8", "20 ms injected delay", Fault(delay=0.020), False, STOP),
+    "delay30": ("hover", "30 ms injected delay, 1 mm start offset", Fault(delay=0.030), True, 1.0),
+    # Phase 4A
+    "drag4": ("figure8", "drag x4", Fault(drag=4), False, STOP),
+    "drag16": ("line", "drag x16, tilt limit active", Fault(drag=16), False, STOP),
+    "lag2": ("figure8", "motor lag x2", Fault(lag=2.0), False, STOP),
+    "lag015": ("hover", "motor lag x0.15: unstable, held by the limits", Fault(lag=0.15), True, 1.0),
+    "worst": ("figure8", "+20 % mass, drag x4, lag x1.5, 20 ms delay", Fault(1.2, 4, 1.5, 0.020), False, STOP),
 }
-# Interior values of experiments/phase3c_results.md, exact_full, in mm: (what, value, half a unit of its last digit)
+# Interior values in mm: (what, value, half a unit of its last digit). First three rows: experiments/phase3c_results.md,
+# exact_full. Last row: experiments/phase4a_points.md
 EXPECTED = {"hover": ("rms", 0.0, 5e-4), "figure8": ("rms", 0.065, 5e-4), "circle": ("rms", 0.019, 5e-4),
             "line": ("rms", 0.0012, 5e-5), "mass10": ("mean z", -53.58, 5e-3), "mass20": ("mean z", -107.16, 5e-3),
-            "delay20": ("paired", 0.789, 5e-4)}
+            "delay20": ("paired", 0.789, 5e-4),
+            "drag4": ("rms", 38.659, 5e-4), "drag16": ("rms", 517.932, 5e-4), "lag2": ("paired", 2.051, 5e-4),
+            "worst": ("paired", 109.804, 5e-4)}
 GREEN, BALL, ORANGE = (0.1, 0.8, 0.2, 1.0), (0.1, 1.0, 0.2, 0.6), (1.0, 0.5, 0.0, 1.0)
 KEY_SPACE, KEY_RIGHT = 32, 262                                       # GLFW key codes
 LOST_TILT = np.radians(60)                                           # in a run that ends at the error limit
@@ -51,25 +61,25 @@ LOST_TILT = np.radians(60)                                           # in a run 
 # --- the flights --------------------------------------------------------------------------------------------------
 
 def compute(name):
-    kind, _, mass, delay, offset, stop = FLIGHTS[name]
+    kind, _, fault, offset, stop = FLIGHTS[name]
     plan, duration = flight_from(CONFIG, kind)
     if offset:
         duration = 12.0                                              # as the delay runs of phase3_common
-    sim = MujocoSim(start_state(plan, start_offset() if offset else (0, 0, 0)), CONFIG["sim"]["h"], mass=mass * P.m)
-    return name, fly(NominalMPC(design_from(CONFIG)), sim, plan, duration, delay=delay, stop_position_error=stop)
+    x0 = start_state(plan, start_offset() if offset else (0, 0, 0))
+    return name, fly_fault(NominalMPC(design_from(CONFIG)), plan, duration, fault, x0, h=CONFIG["sim"]["h"], stop_position_error=stop)
 
 
 def report(name, logs):
-    """Print the summary of a flight. Returns False if it disagrees with phase3c_results.md."""
+    """Print the summary of a flight. Returns False if it disagrees with the recorded results."""
     log = logs[name]
     s = score(log)
     text = f"{name:8s} {FLIGHTS[name][1]}: largest error {s['max'] * 1e3:.3f} mm, largest tilt {np.degrees(s['tilt_max']):.1f} deg"
     if log.diverged:
         over = np.flatnonzero(log.tilt > LOST_TILT)
         when = f"tilt beyond {np.degrees(LOST_TILT):.0f} deg at {log.t[over[0]]:.2f} s, " if len(over) else ""
-        text += f", LOST CONTROL: {when}{FLIGHTS[name][5]:.0f} m of error at {log.t[-1] + CONFIG['mpc']['dt']:.2f} s"
+        text += f", LOST CONTROL: {when}{FLIGHTS[name][4]:.0f} m of error at {log.t[-1] + CONFIG['mpc']['dt']:.2f} s"
     else:
-        text += ", in control to the end"
+        text += ", not lost to the end"
     if name not in EXPECTED:
         print(text)
         return True
@@ -83,7 +93,7 @@ def report(name, logs):
         inner = score(log, head, tail)
         got = 1e3 * (inner["rms"] if what == "rms" else inner["mean_axis"][2])
     ok = abs(got - value) <= tolerance * 1.001
-    print(f"{text}\n         interior {what} {got:.4f} mm, phase3c_results.md {value} mm: {'agrees' if ok else 'DISAGREES'}")
+    print(f"{text}\n         interior {what} {got:.4f} mm, recorded {value} mm: {'agrees' if ok else 'DISAGREES'}")
     return ok
 
 
@@ -114,10 +124,11 @@ class Replay:
         r, room = points - self.lookat, 0.09
         need = np.maximum((np.abs(r @ up) + room) / (0.66 * half), (np.abs(r @ right) + room) / (0.85 * half * 1.5))
         self.distance = max(0.45, (need - r @ ahead).max())
-        # A path too long to fit with a visible drone: the camera travels with the planned point instead.
+        # A path too long to fit with a visible drone: the camera travels along, halfway between the planned point and
+        # the drone, and far enough away to show both.
         self.follow = self.distance > 3.0
         if self.follow:
-            self.distance = 0.9
+            self.distance = max(0.9, 1.8 * np.linalg.norm(self.flown - self.plan, axis=1).max())
         self.width = 0.0012 * self.distance
 
     def aim(self, cam, target):
@@ -183,7 +194,7 @@ def pictures(replays, model, folder):
         for replay in replays:
             t = replay.end if replay.log.diverged else 0.8 * replay.end
             where = replay.pose(model, data, t)
-            replay.aim(cam, where[1])
+            replay.aim(cam, (where[1] + where[2]) / 2)
             renderer.update_scene(data, cam)
             replay.draw(renderer.scene, *where)
             image = renderer.render()                                # then the same text as in the window, on top
@@ -224,7 +235,7 @@ def window(replays, model, slow):
                         v.user_scn.ngeom = 0
                         replay.draw(v.user_scn, *where)
                         if replay.follow:                            # otherwise the mouse can move the camera freely
-                            v.cam.lookat[:] = where[1]
+                            v.cam.lookat[:] = (where[1] + where[2]) / 2
                     v.set_texts((mujoco.mjtFontScale.mjFONTSCALE_150, mujoco.mjtGridPos.mjGRID_TOPLEFT,
                                  replay.text(shown, state["paused"], slow), ""))
                     v.sync()
@@ -244,12 +255,12 @@ def main():
     if unknown or args.slow <= 0:
         parser.error(f"unknown flight {unknown[0]!r}" if unknown else "--slow must be positive")
     names = args.flights or list(FLIGHTS)
-    needed = names + (["figure8"] if "delay20" in names and "figure8" not in names else [])
+    needed = names + (["figure8"] if any(EXPECTED.get(n, " ")[0] == "paired" for n in names) and "figure8" not in names else [])
     print(f"computing {len(needed)} flights with feedforward = {CONFIG['mpc']['feedforward']} ...", flush=True)
     with mp.Pool(min(4, len(needed))) as pool:
         logs = dict(pool.map(compute, needed, chunksize=1))
     if not all([report(name, logs) for name in names]):
-        raise SystemExit("STOP: the flights do not agree with experiments/phase3c_results.md")
+        raise SystemExit("STOP: the flights do not agree with phase3c_results.md and phase4a_points.md in experiments/")
     model = scene_model()
     replays = [Replay(name, logs[name], model) for name in names]
     if args.pictures:

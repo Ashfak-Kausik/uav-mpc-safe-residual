@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 520" width="860" height="520" font-family="system-ui, sans-serif">
+<rect width="860" height="520" fill="#ffffff"/>
+<text x="28.0" y="28.0" font-size="17" fill="#191919" text-anchor="start" font-weight="600">Motor lag: at most 2 mm, until the loop becomes unstable</text>
+<text x="28.0" y="49.0" font-size="12.5" fill="#666666" text-anchor="start" font-weight="400">Hover: no error. Filled: lag on thrust (no error at ×1). Outline: lag on rotor speed, the same within 0.02 mm.</text>
+<text x="373.0" y="486.0" font-size="13" fill="#191919" text-anchor="middle" font-weight="400">true motor time constant / modelled one (log scale)</text>
+<text transform="translate(24,261.0) rotate(-90)" text-anchor="middle" font-size="13" fill="#191919">paired error, interior RMS (mm)</text>
+<rect x="78.0" y="78" width="81.7" height="366" fill="#f3f3f3"/>
+<text x="118.8" y="94.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">unstable</text>
+<rect x="585.6" y="78" width="82.4" height="366" fill="#f3f3f3"/>
+<text x="626.8" y="94.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">unstable</text>
+<line x1="78.0" y1="444.0" x2="668.0" y2="444.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="448.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0.0001</text>
+<line x1="78.0" y1="370.8" x2="668.0" y2="370.8" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="374.8" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0.001</text>
+<line x1="78.0" y1="297.6" x2="668.0" y2="297.6" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="301.6" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0.01</text>
+<line x1="78.0" y1="224.4" x2="668.0" y2="224.4" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="228.4" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0.1</text>
+<line x1="78.0" y1="151.2" x2="668.0" y2="151.2" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="155.2" font-size="12" fill="#666666" text-anchor="end" font-weight="400">1</text>
+<line x1="78.0" y1="78.0" x2="668.0" y2="78.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="82.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">10</text>
+<line x1="78.0" y1="444.0" x2="668.0" y2="444.0" stroke="#8a8a8a" stroke-width="1.0"/>
+<text x="101.7" y="463.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">×0.15</text>
+<text x="216.3" y="463.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">×0.3</text>
+<text x="300.9" y="463.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">×0.5</text>
+<text x="356.5" y="463.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">×0.7</text>
+<text x="415.5" y="463.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">×1</text>
+<text x="482.6" y="463.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">×1.5</text>
+<text x="530.2" y="463.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">×2</text>
+<text x="597.3" y="463.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">×3</text>
+<text x="644.9" y="463.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">×4</text>
+<line x1="78.0" y1="365.0" x2="668.0" y2="365.0" stroke="#257de0" stroke-width="1.2" stroke-dasharray="5 4"/>
+<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke="#257de0" points="216.3,225.3 300.9,237.5 356.5,255.3"/>
+<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke="#257de0" points="458.9,261.7 482.6,247.9 530.2,220.9"/>
+<circle cx="216.3" cy="225.3" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>line, lag x0.3: 0.0972 mm</title></circle>
+<circle cx="300.9" cy="237.5" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>line, lag x0.5: 0.0663 mm</title></circle>
+<circle cx="356.5" cy="255.3" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>line, lag x0.7: 0.0378 mm</title></circle>
+<circle cx="458.9" cy="261.7" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>line, lag x1.3: 0.0309 mm</title></circle>
+<circle cx="482.6" cy="247.9" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>line, lag x1.5: 0.0477 mm</title></circle>
+<circle cx="530.2" cy="220.9" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>line, lag x2: 0.112 mm</title></circle>
+<circle cx="300.9" cy="237.5" r="8.5" fill="#ffffff" stroke="#257de0" stroke-width="2"><title>line, lag x0.5 (speed form): 0.0663 mm</title></circle>
+<circle cx="300.9" cy="237.5" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"></circle>
+<circle cx="415.5" cy="364.8" r="5.5" fill="#ffffff" stroke="#257de0" stroke-width="2"><title>line, lag x1 (speed form): 0.00121 mm</title></circle>
+<circle cx="482.6" cy="246.9" r="8.5" fill="#ffffff" stroke="#257de0" stroke-width="2"><title>line, lag x1.5 (speed form): 0.0493 mm</title></circle>
+<circle cx="482.6" cy="247.9" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"></circle>
+<circle cx="530.2" cy="220.6" r="8.5" fill="#ffffff" stroke="#257de0" stroke-width="2"><title>line, lag x2 (speed form): 0.113 mm</title></circle>
+<circle cx="530.2" cy="220.9" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"></circle>
+<line x1="78.0" y1="277.2" x2="668.0" y2="277.2" stroke="#f47230" stroke-width="1.2" stroke-dasharray="5 4"/>
+<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke="#f47230" points="216.3,166.5 300.9,177.2 356.5,193.4"/>
+<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke="#f47230" points="458.9,193.4 482.6,177.0 530.2,154.7"/>
+<rect x="210.8" y="161.0" width="11.0" height="11.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>circle, lag x0.3: 0.618 mm</title></rect>
+<rect x="295.4" y="171.7" width="11.0" height="11.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>circle, lag x0.5: 0.441 mm</title></rect>
+<rect x="351.0" y="187.9" width="11.0" height="11.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>circle, lag x0.7: 0.265 mm</title></rect>
+<rect x="453.4" y="187.9" width="11.0" height="11.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>circle, lag x1.3: 0.266 mm</title></rect>
+<rect x="477.1" y="171.5" width="11.0" height="11.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>circle, lag x1.5: 0.443 mm</title></rect>
+<rect x="524.7" y="149.2" width="11.0" height="11.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>circle, lag x2: 0.894 mm</title></rect>
+<rect x="292.4" y="168.7" width="17.0" height="17.0" rx="1" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>circle, lag x0.5 (speed form): 0.441 mm</title></rect>
+<rect x="295.4" y="171.7" width="11.0" height="11.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"></rect>
+<rect x="410.0" y="369.3" width="11.0" height="11.0" rx="1" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>circle, lag x1 (speed form): 0.000881 mm</title></rect>
+<rect x="474.1" y="168.5" width="17.0" height="17.0" rx="1" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>circle, lag x1.5 (speed form): 0.444 mm</title></rect>
+<rect x="477.1" y="171.5" width="11.0" height="11.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"></rect>
+<rect x="521.7" y="146.2" width="17.0" height="17.0" rx="1" fill="#ffffff" stroke="#f47230" stroke-width="2"><title>circle, lag x2 (speed form): 0.896 mm</title></rect>
+<rect x="524.7" y="149.2" width="11.0" height="11.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"></rect>
+<line x1="78.0" y1="238.1" x2="668.0" y2="238.1" stroke="#00b894" stroke-width="1.2" stroke-dasharray="5 4"/>
+<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke="#00b894" points="216.3,136.0 300.9,146.9 356.5,163.5"/>
+<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke="#00b894" points="458.9,165.0 482.6,149.3 530.2,128.4"/>
+<polygon points="216.3,128.8 223.5,136.0 216.3,143.1 209.2,136.0" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>figure-8, lag x0.3: 1.61 mm</title></polygon>
+<polygon points="300.9,139.8 308.0,146.9 300.9,154.1 293.7,146.9" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>figure-8, lag x0.5: 1.14 mm</title></polygon>
+<polygon points="356.5,156.4 363.7,163.5 356.5,170.7 349.4,163.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>figure-8, lag x0.7: 0.679 mm</title></polygon>
+<polygon points="458.9,157.8 466.1,165.0 458.9,172.1 451.8,165.0" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>figure-8, lag x1.3: 0.648 mm</title></polygon>
+<polygon points="482.6,142.2 489.8,149.3 482.6,156.5 475.5,149.3" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>figure-8, lag x1.5: 1.06 mm</title></polygon>
+<polygon points="530.2,121.2 537.4,128.4 530.2,135.5 523.1,128.4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>figure-8, lag x2: 2.05 mm</title></polygon>
+<polygon points="300.9,135.9 311.9,147.0 300.9,158.0 289.8,147.0" fill="#ffffff" stroke="#00b894" stroke-width="2"><title>figure-8, lag x0.5 (speed form): 1.14 mm</title></polygon>
+<polygon points="300.9,139.8 308.0,146.9 300.9,154.1 293.7,146.9" fill="#00b894" stroke="#ffffff" stroke-width="2"></polygon>
+<polygon points="415.5,280.0 422.7,287.1 415.5,294.3 408.4,287.1" fill="#ffffff" stroke="#00b894" stroke-width="2"><title>figure-8, lag x1 (speed form): 0.0139 mm</title></polygon>
+<polygon points="482.6,138.4 493.7,149.5 482.6,160.5 471.6,149.5" fill="#ffffff" stroke="#00b894" stroke-width="2"><title>figure-8, lag x1.5 (speed form): 1.06 mm</title></polygon>
+<polygon points="482.6,142.2 489.8,149.3 482.6,156.5 475.5,149.3" fill="#00b894" stroke="#ffffff" stroke-width="2"></polygon>
+<polygon points="530.2,117.6 541.3,128.6 530.2,139.7 519.2,128.6" fill="#ffffff" stroke="#00b894" stroke-width="2"><title>figure-8, lag x2 (speed form): 2.03 mm</title></polygon>
+<polygon points="530.2,121.2 537.4,128.4 530.2,135.5 523.1,128.4" fill="#00b894" stroke="#ffffff" stroke-width="2"></polygon>
+<polygon points="684.0,122.5 689.9,128.4 684.0,134.2 678.1,128.4" fill="#00b894" stroke="#ffffff" stroke-width="2"></polygon>
+<text x="696.0" y="132.4" font-size="12" fill="#191919" text-anchor="start" font-weight="400">figure-8: 2.05 mm</text>
+<rect x="679.5" y="150.2" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"></rect>
+<text x="696.0" y="158.7" font-size="12" fill="#191919" text-anchor="start" font-weight="400">circle: 0.894 mm</text>
+<circle cx="684.0" cy="220.9" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"></circle>
+<text x="696.0" y="224.9" font-size="12" fill="#191919" text-anchor="start" font-weight="400">line: 0.112 mm</text>
+<text x="696.0" y="242.1" font-size="12" fill="#666666" text-anchor="start" font-weight="400">floor, figure-8: 0.065</text>
+<text x="696.0" y="281.2" font-size="12" fill="#666666" text-anchor="start" font-weight="400">floor, circle: 0.019</text>
+<text x="696.0" y="369.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">floor, line: 0.0012</text>
+</svg>
