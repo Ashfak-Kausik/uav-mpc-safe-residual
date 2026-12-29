@@ -33,7 +33,12 @@ def points():
     return [(n, f) for n in FLIGHTS for f in singles] + [("figure8", f) for f in COMBINED]
 
 
+PROPOSED = {}                            # name: (plan, seconds) of flights that are not in the configuration file
+
+
 def plan_of(name, fault):
     """(plan, seconds): the committed flight; longer for the unstable points."""
+    if name in PROPOSED:
+        return PROPOSED[name]
     plan, duration = flight_from(CONFIG, name)
     return plan, STRESS_SECONDS if fault in UNSTABLE else duration

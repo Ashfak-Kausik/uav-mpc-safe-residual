@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 520" width="860" height="520" font-family="system-ui, sans-serif">
+<rect width="860" height="520" fill="#ffffff"/>
+<text x="28.0" y="28.0" font-size="17" fill="#191919" text-anchor="start" font-weight="600">Drag: tens to hundreds of millimetres, growing with speed</text>
+<text x="28.0" y="49.0" font-size="12.5" fill="#666666" text-anchor="start" font-weight="400">All points are stable. Hover: no error. Line ×16: the tilt limit is active.</text>
+<text x="373.0" y="486.0" font-size="13" fill="#191919" text-anchor="middle" font-weight="400">multiple of the physical rotor drag (log scale)</text>
+<text transform="translate(24,261.0) rotate(-90)" text-anchor="middle" font-size="13" fill="#191919">paired error, interior RMS (mm)</text>
+<line x1="78.0" y1="444.0" x2="668.0" y2="444.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="448.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0.001</text>
+<line x1="78.0" y1="383.0" x2="668.0" y2="383.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="387.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0.01</text>
+<line x1="78.0" y1="322.0" x2="668.0" y2="322.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="326.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">0.1</text>
+<line x1="78.0" y1="261.0" x2="668.0" y2="261.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="265.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">1</text>
+<line x1="78.0" y1="200.0" x2="668.0" y2="200.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="204.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">10</text>
+<line x1="78.0" y1="139.0" x2="668.0" y2="139.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="143.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">100</text>
+<line x1="78.0" y1="78.0" x2="668.0" y2="78.0" stroke="#e4e4e4" stroke-width="1.0"/>
+<text x="70.0" y="82.0" font-size="12" fill="#666666" text-anchor="end" font-weight="400">1000</text>
+<line x1="78.0" y1="444.0" x2="668.0" y2="444.0" stroke="#8a8a8a" stroke-width="1.0"/>
+<text x="108.9" y="463.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">×1</text>
+<text x="240.5" y="463.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">×2</text>
+<text x="372.1" y="463.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">×4</text>
+<text x="503.7" y="463.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">×8</text>
+<text x="635.4" y="463.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">×16</text>
+<line x1="78.0" y1="439.2" x2="668.0" y2="439.2" stroke="#257de0" stroke-width="1.2" stroke-dasharray="5 4"/>
+<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke="#257de0" points="108.9,177.2 240.5,158.9 372.1,140.7 503.7,122.6 635.4,95.4"/>
+<circle cx="108.9" cy="177.2" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>line, drag x1: 23.6 mm</title></circle>
+<circle cx="240.5" cy="158.9" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>line, drag x2: 47.2 mm</title></circle>
+<circle cx="372.1" cy="140.7" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>line, drag x4: 94 mm</title></circle>
+<circle cx="503.7" cy="122.6" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>line, drag x8: 186 mm</title></circle>
+<circle cx="635.4" cy="95.4" r="5.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>line, drag x16: 518 mm</title></circle>
+<line x1="78.0" y1="366.0" x2="668.0" y2="366.0" stroke="#f47230" stroke-width="1.2" stroke-dasharray="5 4"/>
+<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke="#f47230" points="108.9,180.7 240.5,163.2 372.1,146.6 503.7,131.4 635.4,118.8"/>
+<rect x="103.4" y="175.2" width="11.0" height="11.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>circle, drag x1: 20.7 mm</title></rect>
+<rect x="235.0" y="157.7" width="11.0" height="11.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>circle, drag x2: 40.1 mm</title></rect>
+<rect x="366.6" y="141.1" width="11.0" height="11.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>circle, drag x4: 75.1 mm</title></rect>
+<rect x="498.2" y="125.9" width="11.0" height="11.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>circle, drag x8: 133 mm</title></rect>
+<rect x="629.9" y="113.3" width="11.0" height="11.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>circle, drag x16: 215 mm</title></rect>
+<line x1="78.0" y1="333.4" x2="668.0" y2="333.4" stroke="#00b894" stroke-width="1.2" stroke-dasharray="5 4"/>
+<polyline fill="none" stroke-width="2" stroke-linejoin="round" stroke="#00b894" points="108.9,197.4 240.5,180.3 372.1,164.2 503.7,149.8 635.4,138.0"/>
+<polygon points="108.9,190.3 116.0,197.4 108.9,204.6 101.7,197.4" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>figure-8, drag x1: 11 mm</title></polygon>
+<polygon points="240.5,173.1 247.6,180.3 240.5,187.4 233.3,180.3" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>figure-8, drag x2: 21.1 mm</title></polygon>
+<polygon points="372.1,157.0 379.3,164.2 372.1,171.3 365.0,164.2" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>figure-8, drag x4: 38.7 mm</title></polygon>
+<polygon points="503.7,142.6 510.9,149.8 503.7,156.9 496.6,149.8" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>figure-8, drag x8: 66.5 mm</title></polygon>
+<polygon points="635.4,130.9 642.5,138.0 635.4,145.2 628.2,138.0" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>figure-8, drag x16: 104 mm</title></polygon>
+<circle cx="684.0" cy="95.4" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"></circle>
+<text x="696.0" y="99.4" font-size="12" fill="#191919" text-anchor="start" font-weight="400">line: 518 mm</text>
+<rect x="679.5" y="114.3" width="9.0" height="9.0" rx="1" fill="#f47230" stroke="#ffffff" stroke-width="2"></rect>
+<text x="696.0" y="122.8" font-size="12" fill="#191919" text-anchor="start" font-weight="400">circle: 215 mm</text>
+<polygon points="684.0,132.2 689.9,138.0 684.0,143.9 678.1,138.0" fill="#00b894" stroke="#ffffff" stroke-width="2"></polygon>
+<text x="696.0" y="142.0" font-size="12" fill="#191919" text-anchor="start" font-weight="400">figure-8: 104 mm</text>
+<text x="696.0" y="337.4" font-size="12" fill="#666666" text-anchor="start" font-weight="400">floor, figure-8: 0.065</text>
+<text x="696.0" y="370.0" font-size="12" fill="#666666" text-anchor="start" font-weight="400">floor, circle: 0.019</text>
+<text x="696.0" y="443.2" font-size="12" fill="#666666" text-anchor="start" font-weight="400">floor, line: 0.0012</text>
+</svg>

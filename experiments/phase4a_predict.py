@@ -85,11 +85,26 @@ def step_matrices(f, h, split):
     return Pb @ lag, Pb @ inp
 
 
+def body_z(roll, pitch):
+    """Body z in world axes for the rotation vector (roll, pitch, 0)."""
+    a = np.hypot(roll, pitch)
+    s = np.sinc(a / np.pi)
+    return np.array([s * pitch, -s * roll, np.cos(a)])
+
+
+def drag_force(f, thrusts, b3, v):
+    """Drag of entry 07, section 4 [N]: -(d v + (d_z - d)(b3 . v) b3), with d at these rotor thrusts."""
+    d = f.drag * D_HOVER * np.mean(np.sqrt(np.maximum(thrusts, 0) / f_hover))
+    return -d * (v + (DZ_OVER_DXY - 1) * (b3 @ v) * b3)
+
+
 def predict(job):
     """Error, tilt and limit rows of one point. split: with the simulator's own 1 ms stepping error.
 
     A fourth entry in job (added after the flights, to explain F7; the registered numbers do not use it) turns the full
     planned thrust with the vehicle's ACTUAL tilt, instead of the hover rule "g times the tilt error, sideways only".
+    "thrust" does the same with the actual thrust; "force" also takes the drag at the actual velocity, tilt and rotor
+    speeds, so that the force on the vehicle is exact and only its rotation is still linear.
     """
     name, f, split, *turned = job
     plan, seconds = plan_of(name, f)
@@ -135,11 +150,21 @@ def predict(job):
         top, low = max(top, u.max()), min(low, u.min())
         cmds.append(u)
         for i in range(sub):
-            j = (k * sub + i - wait) // sub
-            d = Ph @ d + Gh @ ((cmds[j] if j >= 0 else 0.0) - Ue[k * sub + i])
+            c = (k * sub + i - wait) // sub
+            d = Ph @ d + Gh @ ((cmds[c] if c >= 0 else 0.0) - Ue[k * sub + i])
             d[3:6] += d[12:16].sum() * lean[k * sub + i]
-            if turned:
-                j = k * sub + i
+            j = k * sub + i
+            if turned and turned[0] in ("thrust", "force"):
+                b1, b0 = body_z(Xm[j, 6] + d[6], Xm[j, 7] + d[7]), body_z(Xm[j, 6], Xm[j, 7])
+                f1, f0 = Xm[j, 12:] + d[12:16] + f_hover, Xm[j, 12:] + f_hover
+                exact = (f1.sum() * b1 - f0.sum() * b0) / m
+                linear = P.g * np.array([d[7], -d[6], 0.0]) + d[12:16].sum() * (lean[j] / h + [0, 0, 1 / m])
+                if turned[0] == "force" and f.drag:
+                    v0 = Dm[1][j, :3]
+                    exact += (drag_force(f, f1, b1, v0 + d[3:6]) - drag_force(f, f0, b0, v0)) / m
+                    linear -= f.drag * D_HOVER * np.sqrt(f.mass) / m * d[3:6] * [1, 1, DZ_OVER_DXY]
+                d[3:6] += h * (exact - linear)
+            elif turned:
                 r1, p1 = Xm[j, 6] + d[6], Xm[j, 7] + d[7]
                 a1 = np.hypot(r1, p1)
                 s1 = np.sinc(a1 / np.pi)
