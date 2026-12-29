@@ -209,4 +209,64 @@ rep.check("nonlinear, delay 30 ms (beyond the 23.05 ms cliff): diverges", tail(X
 X, fl = nl(tau_ratio=3.0)
 rep.check("nonlinear, lag x3 (beyond the 2.80 cliff): does not settle within 3 s", tail(X) > 0.01)
 
+# ---------------------------------------------------------------- 6. centre-of-mass offset (section 11), test-only faults (section 12)
+from linmodel import MIX
+from ref08 import Fx
+from mpc06 import Ad, Bd
+W = MIX @ Fx                                             # wrench of the MPC per unit of predicted state
+k = {n: abs(W[r, c]) for n, r, c in (("x", 2, 0), ("v", 2, 3), ("th", 2, 7), ("w", 2, 10), ("z", 0, 2), ("vz", 0, 5))}
+k_tau, k_T = -(W[2, 12:16] @ np.linalg.inv(MIX))[2], -(W[0, 12:16] @ np.linalg.inv(MIX))[0]
+Iyy, w0 = P.I_diag[1, 1], P.m * P.g
+terms = [1, k_tau, k["w"] * DT / Iyy, k["th"] * DT**2 / 2 / Iyy, k["v"] * P.g * DT**3 / 6 / Iyy, k["x"] * P.g * DT**4 / 24 / Iyy]
+e_x = w0 * 1e-3 * sum(terms) / k["x"]
+print("   offset, bracket terms:", np.round(terms, 4), f"e_x = {1e3 * e_x:.2f} mm per mm")
+rep.check("offset gains: k_x 0.02419, k_v 0.01143, k_theta 0.02177, k_omega 0.002044, k_tau 3.097",
+          np.allclose([k["x"], k["v"], k["th"], k["w"], k_tau], [0.02419, 0.01143, 0.02177, 0.002044, 3.097], rtol=5e-4))
+rep.check("offset, by hand: 63.4 mm of steady error per mm along x (bracket 5.391)", abs(e_x - 0.0634) < 5e-5 and abs(sum(terms) - 5.391) < 1e-3)
+
+
+def steady(twist, Fx=Fx):
+    """Position error at which the full linear law Fx holds the wrench that cancels a twist [N m] at hover."""
+    u = np.linalg.solve(MIX, np.r_[0.0, -np.array(twist), 0.0])
+    return np.linalg.lstsq(Fx @ Ad[:, :3], u - Fx @ (Ad[:, 12:16] @ u + Bd @ u), rcond=None)[0]
+
+
+ex, ey = steady([0, w0 * 1e-3]), steady([-w0 * 1e-3, 0])
+rep.check("... and from the whole gain matrix: 63.4 mm forward per mm forward, 63.6 mm left per mm left, no height error",
+          np.allclose(1e3 * ex, [63.4, 0, 0], atol=0.05) and np.allclose(1e3 * ey, [0, 63.57, 0], atol=0.05))
+rep.check("twist: 0.284 mN m per mm, 4.5 % of the largest pitch torque at hover, +-2.19 mN per rotor",
+          abs(w0 - 0.2845) < 1e-4 and abs(w0 * 1e-3 / (4 * abs(MIX[2, 0]) * (P.f_max - f_hover)) - 0.045) < 5e-4
+          and abs(w0 * 1e-3 / (4 * abs(MIX[2, 0])) - 2.19e-3) < 5e-6)
+pl = Plant(offset=(0.003, 0.0))
+drop = 1 - np.diag(pl.I) / np.diag(P.I_full)
+rep.check("inertia about the centre of mass at 3 mm: pitch 1.6 %, yaw 0.9 % smaller, roll unchanged", np.allclose(drop, [0, 0.0157, 0.0089], atol=1e-4))
+dm = lambda I: 1e3 * np.radians(locus_margin(I)[1]) / locus_margin(I)[0]
+flip = 2 * P.I_full - pl.I
+rep.check("that inertia alone moves the delay limit from 23.0 to 22.7 ms at 3 mm; with the opposite sign 23.3 ms",
+          abs(dm(pl.I) - 22.73) < 0.06 and abs(dm(flip) - 23.27) < 0.06, f"{dm(pl.I):.2f}, {dm(flip):.2f}")
+# run_closed_loop flies the set-point MPC of entry 06, whose position gain is 1 % softer than that of the frozen trajectory MPC
+# (entry 08): its steady target is free to move a little. The formula is therefore tested with that controller's own gain.
+from mpc06 import CondensedQP, solve_daqp
+qp6, still = CondensedQP(), np.array([0, 0, 1.0, 0])
+first = lambda dx: solve_daqp(qp6, np.r_[still[:3], np.zeros(13)] + dx, np.zeros(4), still)[0][:4]
+K6 = np.column_stack([(first(d) - first(-d)) / 2e-5 for d in 1e-5 * np.eye(16)])
+want = 1e3 * steady([0, w0 * 1e-3], K6) - 0.5e3 * steady([-w0 * 1e-3, 0], K6)
+X, U, fl = run_closed_loop(Plant(offset=(0.001, -0.0005)), still, steps=400)
+got = 1e3 * (X[-1, :3] - still[:3])
+rep.check("nonlinear, offset (1, -0.5) mm at hover, entry 06 controller (gain 1 % softer): settles level at (64.0, -32.1, 0) mm, as the formula says",
+          np.allclose(got, want, atol=0.02) and np.allclose(got, [64.01, -32.09, 0], atol=0.01) and np.abs(X[-1, 7:9]).max() < 1e-5 and set(fl) == {1},
+          f"flown {np.round(got, 2)}, formula {np.round(want, 2)} mm")
+X, U, fl = run_closed_loop(Plant(offset=(0.0, 0.0)), np.array([0, 0, 1.0, 0]), steps=20)
+rep.check("zero offset: the plant stays exactly at hover", np.array_equal(X[-1, :3], [0, 0, 1.0]))
+lean = (k["th"] + k["v"] * P.g * DT + k["x"] * P.g * DT**2 / 2) / k["x"]
+rep.check("steady wind, by hand: 9.46 mm per 1 % of the weight", abs(lean * 0.01 - 9.46e-3) < 2e-5, f"{1e3 * lean * 0.01:.3f} mm")
+rep.check("vertical gains: k_z 0.9322, k_vz 0.3482, k_T 0.5998", np.allclose([k["z"], k["vz"], k_T], [0.9322, 0.3482, 0.5998], rtol=5e-4))
+low = {eta: w0 * (1 / eta - 1) * (1 + k_T + k["vz"] * DT / P.m + k["z"] * DT**2 / 2 / P.m) / k["z"] for eta in (0.9, 0.8)}
+rep.check("weak battery, by hand: 58.4 mm low at 90 %, 131.3 mm at 80 %", abs(low[0.9] - 0.0584) < 1e-4 and abs(low[0.8] - 0.1313) < 1e-4)
+short = f_hover * (1 / 0.95 - 1)
+rep.check("one rotor at 95 %: 3.7 mN short, the twist of a 0.43 mm offset on each axis",
+          abs(short - 3.74e-3) < 1e-5 and abs(short * abs(MIX[2, 0]) / w0 - 0.43e-3) < 5e-6)
+rep.check("wrong inertia: the delay limit is 12.8 ms at x0.7 and 30.6 ms at x1.3",
+          abs(dm(0.7 * P.I_full) - 12.80) < 0.06 and abs(dm(1.3 * P.I_full) - 30.58) < 0.06, f"{dm(0.7 * P.I_full):.2f}, {dm(1.3 * P.I_full):.2f}")
+
 raise SystemExit(rep.finish())

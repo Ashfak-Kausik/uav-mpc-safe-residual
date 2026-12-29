@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 520" width="860" height="520" font-family="system-ui, sans-serif">
 <rect width="860" height="520" fill="#ffffff"/>
-<text x="28.0" y="28.0" font-size="17" fill="#191919" text-anchor="start" font-weight="600">Injected delay: under 1 mm, until the loop becomes unstable at 23.0 ms</text>
+<text x="28.0" y="28.0" font-size="17" fill="#191919" text-anchor="start" font-weight="600">Injected delay: under 1 mm on the gentle flights of the grid; unstable from 23.0 ms</text>
 <text x="28.0" y="49.0" font-size="12.5" fill="#666666" text-anchor="start" font-weight="400">Hover: no error. 40, 60 and 80 ms (not shown) are unstable too.</text>
 <text x="373.0" y="486.0" font-size="13" fill="#191919" text-anchor="middle" font-weight="400">injected delay (ms)</text>
 <text transform="translate(24,261.0) rotate(-90)" text-anchor="middle" font-size="13" fill="#191919">paired error, interior RMS (mm)</text>

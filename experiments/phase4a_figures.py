@@ -126,7 +126,7 @@ def fault_figure(meas, file, title, note, values, name, xlabel, x, xticks, ylim,
 def main_figure(meas, margins):
     """Tracking cost on the figure-8 against the delay margin left. All points are computed the same way."""
     f = Figure("What each fault costs: tracking error against stability margin left",
-               "Figure-8 flight, every stable point of the grid. Up: worse tracking. Left: closer to instability.",
+               "Figure-8, one of the gentle flights of the grid; every stable point. Up: worse tracking. Left: closer to instability.",
                linear(0, 25), log_scale(0.01, 1000), "extra delay the loop can still take with the fault present (ms)",
                "paired error, interior RMS (mm, log scale)", size=(860, 600), box=(78, 100, 700, 420))
     f.axes([(v, str(v)) for v in range(0, 26, 5)], decades(0.01, 1000))
@@ -163,12 +163,12 @@ def main():
     fault_figure(meas, "phase4a_drag.svg", "Drag: tens to hundreds of millimetres, growing with speed",
                  "All points are stable. Hover: no error. Line ×16: the tilt limit is active.", (1, 2, 4, 8, 16), lambda v: f"drag x{v:g}",
                  "multiple of the physical rotor drag (log scale)", log_scale(0.85, 19), [(v, f"×{v}") for v in (1, 2, 4, 8, 16)], (0.001, 1000), moving)
-    fault_figure(meas, "phase4a_lag.svg", "Motor lag: at most 2 mm, until the loop becomes unstable",
+    fault_figure(meas, "phase4a_lag.svg", "Motor lag: at most 2 mm on the gentle flights of the grid, until the loop is unstable",
                  "Hover: no error. Filled: lag on thrust (no error at ×1). Outline: lag on rotor speed, the same within 0.02 mm.", (0.3, 0.5, 0.7, 1.3, 1.5, 2.0),
                  lambda v: f"lag x{v:g}", "true motor time constant / modelled one (log scale)", log_scale(0.13, 4.6),
                  [(v, f"×{v:g}") for v in (0.15, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, 4)], (0.0001, 10), moving,
                  shade=((0.13, 0.213, "unstable"), (2.795, 4.6, "unstable")), gap=1, second=((0.5, 1.0, 1.5, 2.0), lambda v: f"lag x{v:g} (speed form)"))
-    fault_figure(meas, "phase4a_delay.svg", "Injected delay: under 1 mm, until the loop becomes unstable at 23.0 ms",
+    fault_figure(meas, "phase4a_delay.svg", "Injected delay: under 1 mm on the gentle flights of the grid; unstable from 23.0 ms",
                  "Hover: no error. 40, 60 and 80 ms (not shown) are unstable too.", (5, 10, 15, 20), lambda v: f"delay {v} ms",
                  "injected delay (ms)", linear(0, 32), [(v, str(v)) for v in (0, 5, 10, 15, 20, 25, 30)], (0.001, 10), moving,
                  shade=((23.02, 32, "unstable"),))

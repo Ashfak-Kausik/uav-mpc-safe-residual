@@ -57,3 +57,11 @@ amplitude = 0.28
 period = 3.0
 tb = 1.5
 duration = 9.0
+
+[flights.tilted_circle]            # decisions.md, 2026-12-29: the aggressive flight of Phase 4A, chosen from the plan.
+kind = "tilted_circle"             # 16.9 deg of planned tilt, 5.0 mN per rotor from the thrust ceiling, 1.64 m/s
+radius = 0.15
+height = 0.5
+period = 2.0
+tb = 2.0
+duration = 9.0

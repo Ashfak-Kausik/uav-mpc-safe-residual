@@ -128,7 +128,25 @@ class Figure8(Plan):
         return out
 
 
-KINDS = {"hover": Hover, "step": Step, "line": Line, "circle": Circle, "figure8": Figure8}
+class TiltedCircle(Plan):
+    """A clockwise circle whose height rises and falls once per turn, faded in over tb: x = F r sin(wt),
+    y = F r (cos(wt) - 1), z = F h sin(wt). The aggressive flight of Phase 4A, close to the thrust ceiling."""
+
+    def __init__(self, radius, height, period, tb, **kw):
+        super().__init__(**kw)
+        self.r, self.height, self.w, self.tb = radius, height, 2 * np.pi / period, tb
+
+    def _motion(self, t):
+        F = fade_jet(t, self.tb)
+        cos_minus_one = sin_jet(self.w, t, np.pi / 2)
+        cos_minus_one[0] -= 1.0
+        turn = product_jet(F, sin_jet(self.w, t))
+        out = np.zeros((N_ORD, N_OUT, len(t)))
+        out[:, 0], out[:, 1], out[:, 2] = self.r * turn, self.r * product_jet(F, cos_minus_one), self.height * turn
+        return out
+
+
+KINDS = {"hover": Hover, "step": Step, "line": Line, "circle": Circle, "figure8": Figure8, "tilted_circle": TiltedCircle}
 
 
 def make_plan(kind, **kw):

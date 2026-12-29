@@ -361,6 +361,87 @@ For the frozen controller, position RMS over the interior (without the first 1.5
 - **Zero fault means zero change.** With no fault, the plant is the committed MuJoCo interface, and its flights are bit-identical to those of Phase 3c (tested).
 - **Drag in MuJoCo.** MuJoCo's own fluid drag stays off (decision of 2026-12-22). The rotor drag of entry 07 is applied by three extra body-fixed actuators whose force is minus the drag coefficient times the velocity along each body axis. MuJoCo then evaluates it at every Runge-Kutta stage, as `plant07.py` does. They exist only when there is drag.
 
+## 2026-12-29 — The tilted circle is the aggressive flight; how lag and delay costs are stated
+
+- **The tilted circle is a committed flight** (`[flights.tilted_circle]` in [configs/phase3_nominal.toml](../configs/phase3_nominal.toml)): $x = 0.15\sin wt$, $y = 0.15(\cos wt - 1)$, $z = 1 + 0.5\sin wt$ m, period 2 s, 2 s fade-in, 9 s. It was chosen from the plan only. It comes within 5 mN per rotor of the thrust ceiling without a fault. The controller stays frozen.
+- **Its no-fault error floor is 0.42 mm and its simulator error 0.25 mm** ($h$ = 1 ms). The claim rule of 2026-12-29 applies with these two numbers.
+- **Lag ×0.15 stays "unstable, not lost"** and is left out of later comparisons of corrections.
+- **Wording.** "Lag and delay cost little tracking" is always said with "on the gentle flights of the grid". On the tilted circle they cost 5 to 41 mm, as much as drag ([phase4a2_results.md](../experiments/phase4a2_results.md)).
+
+## 2026-12-29 — What to do when a registered prediction fails
+
+- A failed prediction is **always recorded as failed**, and its threshold is never changed afterwards.
+- Work may continue without asking **only if all three hold**:
+  1. a diagnostic explains the failure in numbers;
+  2. the cause is in the prediction, and not in the controller, the plant or a fault model;
+  3. no conclusion changes.
+- Otherwise the work stops before the next step, as before. Every failure is listed in the final report.
+
+## 2026-12-29 — Plain errors below 1 mm on the tilted circle
+
+The simulator error of this flight at $h$ = 1 ms (0.25 mm) is more than half of its no-fault floor (0.42 mm).
+- **Paired results at 1 ms are fine**: the stepping is the same in both flights and cancels to within 0.3 %.
+- **Any plain error below 1 mm on this flight must also be flown at 0.5 ms**, and quoted with its simulator error.
+
+## 2026-12-29 — The centre-of-mass offset becomes the fifth training fault (entry 07, section 11)
+
+- **Decision.** The offset of the centre of mass from the geometric centre, deferred in entry 07, is brought into the study as a fifth fault. `src/` is opened for it, in the plant only.
+- **Why.** The four faults of entry 07 contain steady pushes (mass, drag) and changed responses (lag, delay), but no **steady twist**. An off-centre battery or payload is an ordinary cause of one.
+- **Grid.** 0.5, 1, 2 and 3 mm along body x, and 1 and 2 mm along the forward-left diagonal.
+- **Tracked point.** The geometric centre, which is what a motion-capture system would report, stays the point that has to follow the plan.
+- **What does not change.** The controller is frozen and does not know the offset. The mass fault stays a point mass at the centre of mass. The grid of the first four faults is not reopened, and the offset is not combined with them in this phase.
+
+## 2026-12-29 — Four TEST-ONLY faults (entry 07, section 12)
+
+- **Decision.** Four faults are added that are **never used for training, tuning or choosing a threshold**. They exist to test what happens when something new appears.
+
+| Fault | Severities |
+|---|---|
+| Wind | steady side force of 3.5 % and 7 % of the weight; a 1 Hz gust of 7 % |
+| Weak battery | all rotors deliver 90 % and 80 % of the commanded thrust |
+| One weak rotor | 95 % and 90 % |
+| Wrong inertia | ×0.7 and ×1.3 |
+
+- **Stated openly.** These severities were chosen **after a quick pilot of the uncorrected MPC**, so they are not blind to how that controller behaves. The pilot is not part of this repository. **No learned model existed at that time**, so nothing learned can have been fitted to them.
+- **Flown once** on the uncorrected MPC, on the figure-8 and the tilted circle, as the baseline. The next time they are flown is the final evaluation.
+- **How they are kept apart.** They live in [src/held_out_faults.py](../src/held_out_faults.py), not in `src/faults.py`. They have their own type, which the training plant refuses. The list is handed out only for the purposes "uncorrected baseline" and "final evaluation". A test fails if any other file in `src/` or `experiments/` mentions the module.
+- **`src/` scope.** Opened for these four faults in the plant only. The oracle, the residual and the supervisor stay closed.
+
+## 2026-12-29 — Fault families, and what stays outside the study
+
+- **Nine faults in four families**, placed from the flights ([phase4a2_results.md](../experiments/phase4a2_results.md), section 7):
+
+| Family | Training | Test only |
+|---|---|---|
+| Steady push | mass; drag only at constant velocity | steady wind; weak battery |
+| Steady twist | centre-of-mass offset | one weak rotor |
+| Changed response | motor lag, delay | wrong inertia; weak battery as well |
+| Fast or random | none | 1 Hz gust |
+
+- **Drag fits only in part**: on curves its push turns with the motion. **A weak battery belongs to two families.** No fault of the study is truly random.
+- **The statement about separation.** On gentle flights the faults separate by tracking cost, on the tilted circle they do not.
+- **The margin computed at hover** may be quoted for flight only while no limit is active. With the thrust ceiling active for 40 % of the time (mass +20 % on the tilted circle), a disturbance no longer dies out at 22 ms.
+- **Outside the study, to be listed as limitations:** sensor noise, ground effect, blade damage (vibration and unequal thrust maps), unequal motor lags, and hanging loads. The drone may meet all of them, and no result here says anything about them.
+
+## 2026-12-29 — An L1 adaptive or offset-free MPC baseline is compulsory
+
+- **Decision.** The final comparison must contain an L1 adaptive MPC or an offset-free MPC, with the same tuning budget as our method.
+- **Why.** Both can remove steady pushes and twists **without learning anything**, and most of the error in this study is of that kind: 32 to 314 mm for mass, offset, wind, weak battery and weak rotor on the figure-8 and the tilted circle, against a few millimetres for the changed responses on gentle flights. A learned correction that only removes constant offsets would show nothing that these methods do not already do.
+- **What it does not change.** The nominal MPC stays frozen, without a disturbance model (decision Q2). The baseline is a separate controller.
+
+## 2026-12-29 — The record of the test-only flights is kept in git
+
+**Decision.** `results/` stays ignored by git, with two exceptions: the raw record of the test-only faults on the uncorrected MPC. These flights were made once and may not be repeated before the final evaluation, so this is their only record.
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `results/phase4a2/heldout_fly.json` | 9574 | `ddf2dfdd740449af9d2f43350bc5d5c4fd4d18305aaaf06af370a9dfda230133` |
+| `results/phase4a2/heldout_paths.npz` | 387451 | `f85380ff4bd17a51f278254a79579785ca99f6b2bf474c955e809ac3bcfc779a` |
+
+**Rule.** The two files are never regenerated or edited. A copy with another hash is not the record.
+
+---
+
 ## 2026-11-12 — Critical open problem before entry 05 and beyond: F-2
 
 **The reference correction for a dynamic (zero-DC) mismatch is undefined.** The proposal maps the predicted mismatch to "the reference offset that cancels it at steady state". Motor-lag error and delay do not move the equilibrium (entry 04), so they have no steady-state effect, and such a map has nothing to cancel for them. It either does nothing, or, through a noisy prediction, injects a purely state-dependent signal that adds loop gain.

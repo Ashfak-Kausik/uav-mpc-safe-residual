@@ -105,6 +105,8 @@ def predict(job):
     planned thrust with the vehicle's ACTUAL tilt, instead of the hover rule "g times the tilt error, sideways only".
     "thrust" does the same with the actual thrust; "force" also takes the drag at the actual velocity, tilt and rotor
     speeds, so that the force on the vehicle is exact and only its rotation is still linear.
+    A fifth entry (Phase 4A-2) says whether to start from the 1 mm offset; without it, only the unstable points do.
+    A sixth entry (Phase 4A-2) is a phase4a2_model.Effect: offset, weak rotors, inertia, wind. Only with "force".
     """
     name, f, split, *turned = job
     plan, seconds = plan_of(name, f)
@@ -123,15 +125,21 @@ def predict(job):
     push = Xm[:, 12:].sum(axis=1) / m + P.g / f.mass          # planned thrust over mass [m/s^2]
     wait = int(round((DT + f.delay) / h))
     d = -Xe[0]
-    d[:3] = start_offset() if f in UNSTABLE else 0.0
+    d[:3] = start_offset() if (turned[1] if len(turned) > 1 else f in UNSTABLE) else 0.0
+    effect = turned[2] if len(turned) > 2 else None
+    if effect:
+        assert turned[0] == "force" and f.lag == 1 and f.mass == 1 and not f.drag
+        d[:3] += effect.r                                     # d belongs to the centre of mass, err to the tracked point
+        weak = np.array(effect.rotors) - 1
     fhat, flying, cmds = np.zeros(NU), np.zeros(NU), []
-    err, tilt, rows, lost = np.zeros((n, 3)), np.zeros(n), [], None
+    err, tilt, lean_of, rows, lost = np.zeros((n, 3)), np.zeros(n), np.zeros((n, 2)), [], None
     top, low, qp, first = 0.0, 0.0, None, None
     kinds = ("box+", "box-", "rate", "tilt", "alt")
     for k in range(n):
-        err[k], x = d[:3], Xe[k] + d
-        tilt[k] = np.linalg.norm(x[6:8])
-        if np.linalg.norm(d[:3]) > LOST_ERROR or tilt[k] > LOST_TILT:
+        x = effect.seen(Xe[k] + d) if effect else Xe[k] + d
+        err[k] = x[:3] - Xe[k, :3] if effect else d[:3]
+        tilt[k], lean_of[k] = np.linalg.norm(x[6:8]), x[6:8]
+        if np.linalg.norm(err[k]) > LOST_ERROR or tilt[k] > LOST_TILT:
             lost, err, tilt = k * DT, err[:k], tilt[:k]
             break
         xt = Ad @ (np.r_[x[:12], fhat] - Xc[k]) + Bd @ (flying - Uc[k])
@@ -152,6 +160,8 @@ def predict(job):
         for i in range(sub):
             c = (k * sub + i - wait) // sub
             d = Ph @ d + Gh @ ((cmds[c] if c >= 0 else 0.0) - Ue[k * sub + i])
+            if effect:                                            # the part of the command that is not delivered
+                d = d + Gh @ (weak * ((cmds[c] if c >= 0 else 0.0) + f_hover))
             d[3:6] += d[12:16].sum() * lean[k * sub + i]
             j = k * sub + i
             if turned and turned[0] in ("thrust", "force"):
@@ -163,6 +173,11 @@ def predict(job):
                     v0 = Dm[1][j, :3]
                     exact += (drag_force(f, f1, b1, v0 + d[3:6]) - drag_force(f, f0, b0, v0)) / m
                     linear -= f.drag * D_HOVER * np.sqrt(f.mass) / m * d[3:6] * [1, 1, DZ_OVER_DXY]
+                if effect:
+                    exact += effect.force((j + 0.5) * h) / m
+                    spin = effect.spin(f1, Xm[j, 9:12] + d[9:12])
+                    d[6:9] += h**2 / 2 * spin                         # as for any torque held over the step
+                    d[9:12] += h * spin
                 d[3:6] += h * (exact - linear)
             elif turned:
                 r1, p1 = Xm[j, 6] + d[6], Xm[j, 7] + d[7]
@@ -172,7 +187,7 @@ def predict(job):
                                                    np.cos(a1) - np.cos(angle[j])]) - P.g * np.array([d[7], -d[6], 0.0]))
         fhat, flying = A_LAG * fhat + (1 - A_LAG) * flying, u
     count = dict(zip(kinds, np.sum(rows, axis=0).tolist()))
-    return job, dict(err=err, tilt=float(np.degrees(tilt.max())), rows=count, lost=lost, first=first, seconds=len(err) * DT,
+    return job, dict(err=err, lean=lean_of[:len(err)], any_active=np.any(rows, axis=1), tilt=float(np.degrees(tilt.max())), rows=count, lost=lost, first=first, seconds=len(err) * DT,
                      worst=float(1e3 * np.linalg.norm(err, axis=1).max()),
                      room=float(1e3 * (P.f_max - f_hover - top)), floor=float(1e3 * (f_hover + low - P.f_min)))
 
