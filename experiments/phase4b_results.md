@@ -4,7 +4,17 @@
 
 The controller is frozen. The corrections only shift its position target, are planned before the flight and never read the measured state. The test-only faults were not used. Definitions: [entry 08, sections 3 and 9](../notebook/08_reference_correction.md) and [decisions.md](../notebook/decisions.md), 2026-12-29. Predictions, written before the flights: [`phase4b_predictions.md`](phase4b_predictions.md). Every point: [`phase4b_points.md`](phase4b_points.md).
 
-<!--ANSWERS-->
+## Answers
+
+**Which faults can be removed by moving the target?** All five, as long as thrust is left. On the two gentle flights the oracle leaves about 1 % of a mass or offset error (4 % for the 3 mm offset on the circle), 1 to 8 % of lag and delay, and 2 to 18 % of drag; the worst case is drag ×16 on the circle (39 %), where the tilt limit is active. The iterated oracle comes down to 0.36 mm or less everywhere else there. **What cannot be removed is missing thrust:** on the tilted circle, mass +20 % keeps at least 69 of 194 mm, mass +30 % at least 234 of 451 mm and drag ×16 at least 113 of 160 mm with every correction tried.
+
+**Where is a constant shift already enough, so that learning adds nothing?** For mass and centre-of-mass offset on the gentle flights: all 22 points. The constant leaves 0.4 to 0.5 % (up to 2.8 % for the 3 mm offset) and beats the oracle each time. For lag and delay on the circle, and for delay on the figure-8, there is less than 1 mm to gain at all.
+
+**Where does the oracle clearly beat the constant?** It leaves less than half the constant's error, and at least 1 mm less, at 67 of 108 points: drag on every flight (except ×16 on the tilted circle), all 30 combinations, larger lag errors on the figure-8, and on the tilted circle nearly everything: 23 of 26 faults, including mass and offset. This is where a learned correction has something to gain.
+
+**Does a perfect correction ever make a flight worse?** No. None of the three corrections made any of the 108 faulty points worse. Saturation takes away the *benefit* (drag ×16 on the tilted circle: 160 to 155 mm) but did not turn it into harm. Two things that are not perfect do harm: a correction with the wrong sign or for a fault that is not there (section 5), and one planned with too little preview (section 7). Pushing the target harder can also cost control: two of the repeats for drag ×16 on the circle were lost. They were discarded.
+
+**What this says about research question 1.** *"Drag changes little" is wrong:* drag costs 11 to 215 mm, and moving the target removes 82 to 98 % of it on the gentle flights (61 % for ×16 on the circle). *"Mass is corrected at any trust level"* holds only in part: the error shrinks in proportion to the trust, and on the thrust ceiling most of it can stay. That the harm under lag and delay comes from *loop gain* is **not tested yet**. A correction planned before the flight closes no loop, and it did no harm there. That fits the hypothesis but does not prove it. Phase 4C tests it.
 
 ## 1. The main table
 
@@ -106,3 +116,84 @@ Everything the oracle leaves in this table is at or near the floor.
 - *"The largest shift comes at the start of the flight."* It comes at the **end**, at 8.49 s, in 96 of 111 flights (section 3). The number of periods was right, their place was not.
 - *"11 of 110 faulty points", "the other 87".* There are 108 different faulty points, because drag ×1 and ×4 were counted twice. The other 85.
 
+## 5. Trust, and corrections of the wrong size
+
+Error left in mm when the oracle is multiplied by a trust factor. The last column flies the correction of the fault on a **healthy** drone.
+
+| Flight | Fault | 0 | 0.25 | 0.5 | 0.75 | **1** | 1.25 | 1.5 | 2 | wrong sign | healthy drone |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Figure-8 | mass ×1.2 | 107 | 80.6 | 54.1 | 27.6 | **1.06** | 25.5 | 52.0 | 105 | 213 | 106 |
+| | drag ×4 | 38.7 | 29.2 | 19.7 | 10.3 | **1.98** | 9.19 | 18.6 | 37.7 | 76.5 | 45.5 |
+| | lag ×1.5 | 1.08 | 0.81 | 0.55 | 0.29 | **0.05** | 0.25 | 0.51 | 1.05 | 2.13 | 1.09 |
+| | delay 20 ms | 0.81 | 0.61 | 0.41 | 0.21 | **0.03** | 0.19 | 0.39 | 0.79 | 1.61 | 0.77 |
+| | offset 1 mm | 64.7 | 48.7 | 32.7 | 16.6 | **0.65** | 15.4 | 31.4 | 63.4 | 129 | 64.0 |
+| Tilted circle | mass ×1.2 | 194 | 162 | 131 | 101 | 73.9 | **51.6** | 42.9 | 76.6 | 328 | 112 |
+| | drag ×4 | 56.9 | 43.7 | 30.8 | 19.0 | **12.6** | 18.5 | 30.2 | 57.0 | 111 | 64.4 |
+| | lag ×1.5 | 16.8 | 12.5 | 8.30 | 4.15 | **0.11** | 4.16 | 8.31 | 16.6 | 34.8 | 15.8 |
+| | delay 20 ms | 9.96 | 7.44 | 4.93 | 2.41 | **0.11** | 2.61 | 5.13 | 10.1 | 20.1 | 9.97 |
+| | offset 1 mm | 67.5 | 50.8 | 34.1 | 17.4 | **0.74** | 16.0 | 32.7 | 66.2 | 134 | 66.9 |
+
+- **The best trust on the grid 0 to 1.25 is 1 in 9 of 10 cases.** Half the trust leaves half the error.
+- **The exception is mass +20 % on the tilted circle: 1.25 is better (52 against 74 mm), and 1.5 better still (43 mm).** The ceiling is active there. The drone sags in the part of the circle that needs the most thrust. At trust 1 it is still 48 mm too low on average; a larger shift lifts it in the parts where thrust is left, and at 1.5 it is 10 mm too high on average. This balances high against low; it does not recover thrust.
+- **Up to twice the right size, a correction does no real harm**: 2 times leaves about the error of no correction (at most 2 % more), and much less on the ceiling. **The wrong sign doubles the error** (1.7 to 2.1 times).
+- **On a healthy drone a correction does about the damage its fault did** (0.9 to 1.2 times; mass on the tilted circle 0.6). A residual that sees a fault that is not there costs as much as the fault.
+- No flight lost control. These corrections are planned before the flight. What a correction does that *reads the state* is Phase 4C.
+
+## 6. Does the realizability ratio warn before the oracle falls short?
+
+Tilted circle, 26 faults. *Alarm*: the ratio of entry 09 is below 1 in the scored part. *Falls short*: the oracle leaves more than 10 % of the uncorrected error. Both were fixed before the first evaluation, and nothing was tuned.
+
+| | Oracle falls short | Oracle does not |
+|---|---|---|
+| **Alarm** | **6 hits**: mass ×1.1, ×1.2, ×1.3, drag ×4, ×8, ×16 | **8 false alarms**: mass ×0.8, ×0.9, all six offsets |
+| **No alarm** | **2 misses**: drag ×1, ×2 | **10 rightly silent**: all lag and delay |
+
+**As an alarm for this purpose the ratio is poor.** Eight of its 14 alarms are false.
+
+- **In all 6 hits the alarm comes before the shortfall**: the first alarm of the flight is at 0 to 1.36 s, the first error above 10 % at 1.5 to 1.83 s. The error is only judged from 1.5 s on, so the lead time itself means little.
+- **The two misses are not about limits.** The oracle falls short on drag because its linear loop is wrong, with no limit active. The ratio cannot see that. The hit at drag ×4 is luck of the same kind: no limit is active in the corrected flight in the scored part.
+- **The false alarms have one cause.** The ratio starts from the problem *without* the correction, at the state the drone has now. In a flight that is already corrected, taking the correction away means a sudden jump back, by about 110 mm for mass −20 %. *That* problem hits a limit. The corrected one does not. **Whenever the uncorrected problem had an active limit, the ratio was below 1, without exception.** While it had none, the alarm agreed with the limits of the corrected problem in every period.
+
+**This matters for the hard layer (Phase 6).** A bound on trust built directly on this ratio would hold back corrections that are harmless, as for a light drone or an offset. It is an open question, and nothing was changed here.
+
+## 7. How much plan does the oracle need?
+
+Error left in mm. The oracle may use the plan only up to the given time after the sample it corrects.
+
+| Flight | Fault | no correction | whole plan | 0.5 s after the corrected sample | 0.5 s after the MPC first reads that sample | nothing beyond that 0.5 s window (0.08 s) |
+|---|---|---|---|---|---|---|
+| Figure-8 | mass ×1.2 | 107 | 1.06 | 3.24 | 12.5 | 45.8 |
+| | drag ×4 | 38.7 | 1.98 | 1.97 | 7.03 | **44.1** |
+| | lag ×1.5 | 1.08 | 0.05 | 0.05 | 0.24 | **1.19** |
+| | delay 20 ms | 0.81 | 0.03 | 0.05 | 0.15 | 0.46 |
+| | offset 1 mm | 64.7 | 0.65 | 0.92 | 15.4 | **99.1** |
+| Tilted circle | mass ×1.2 | 194 | 73.9 | 76.1 | 60.5 | 112 |
+| | drag ×4 | 56.9 | 12.6 | 12.7 | 14.6 | 34.8 |
+| | lag ×1.5 | 16.8 | 0.11 | 0.57 | 2.61 | 8.33 |
+| | delay 20 ms | 9.96 | 0.11 | 0.13 | 0.72 | 2.98 |
+| | offset 1 mm | 67.5 | 0.74 | 1.03 | 15.5 | **105** |
+
+- **With 0.5 s of plan after the corrected sample (the definition of entry 08) almost nothing is lost:** at most 0.5 mm, and 2.3 mm for mass.
+- **How the 0.5 s are counted matters.** Counted from the moment the MPC first reads the sample, about 15 mm stay for the offset on both flights. (Mass on the tilted circle even improves, from 74 to 60 mm: on the ceiling the full oracle is not the best correction, as section 5 shows.)
+- **With too little plan a correction can be worse than none** (bold): four of ten cases.
+
+## 8. Predictions of stage 3 against the flights
+
+| # | Prediction | Flown | Result |
+|---|---|---|---|
+| R1 | Best trust is 1 in 9 of 10 cases; not for mass ×1.2 on the tilted circle | the same | holds |
+| R2 | Errors at each trust | 60 of 60 | holds |
+| R3 | Wrong size and wrong sign | 40 of 40 | holds |
+| R4 | On a healthy drone | 10 of 10 | holds |
+| R5 | Ratio: 5 hits, 3 misses, 4 false alarms, 14 silent | 6, 2, 8, 10 | **failed at 5 of 26 faults**: mass ×0.8, ×0.9, offset 0.5 and 1 mm (false alarms, silence predicted) and drag ×4 (hit, miss predicted) |
+| R6 | Preview | 30 of 30 | holds |
+| R7 | No flight lost | none of 140 | holds |
+
+**Why R5 failed** (`phase4b_ratio_why.py`, after the flights). The forecast took "a limit is active in the corrected flight" for "ratio below 1". That is only the same thing while the problem without the correction is free of limits (0 exceptions). All alarms of the five failed faults come from periods where it is not free (305, 6, 350, 5 and 77 periods). The cause is in the prediction, not in the controller, the plant or the ratio. The conclusion that the ratio is a poor alarm for a shortfall was already in the prediction (3 misses, 4 false alarms) and gets stronger.
+
+## 9. Limits of these results
+
+- The faults are known exactly, constant, and present from the start. There is no wind, no sensor noise and no truly random fault.
+- The interior leaves out the start and the end, where the largest shifts lie.
+- The iterated oracle is a best estimate. On the ceiling it is beaten by a constant in one case.
+- One vehicle, one simulator, three flights. Trust, wrong corrections and preview were flown for one severity of each fault.

@@ -459,6 +459,7 @@ The simulator error of this flight at $h$ = 1 ms (0.25 mm) is more than half of 
 
 - **The inertia about the geometric centre stays as it is** in the centre-of-mass fault (entry 07, section 11).
 - **To do before the hard layer is built:** recompute $\bar\gamma$ (16.58) with the centre-of-mass offset in the fault set. Its present value covers mass, drag, lag and delay only.
+- **To decide before the hard layer is built** (found in Phase 4B, stage 3): the realizability ratio starts from the problem *without* the correction. In a flight that is already corrected, that problem can hit a limit although the corrected one does not, and the ratio is then always below 1. It gave 8 false alarms in 14. Nothing was changed.
 - **Limitation:** the study has no truly random fault. The 1 Hz gust is a sine wave.
 
 ---
