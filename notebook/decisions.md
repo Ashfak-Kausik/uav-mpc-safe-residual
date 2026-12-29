@@ -429,6 +429,19 @@ The simulator error of this flight at $h$ = 1 ms (0.25 mm) is more than half of 
 - **Why.** Both can remove steady pushes and twists **without learning anything**, and most of the error in this study is of that kind: 32 to 314 mm for mass, offset, wind, weak battery and weak rotor on the figure-8 and the tilted circle, against a few millimetres for the changed responses on gentle flights. A learned correction that only removes constant offsets would show nothing that these methods do not already do.
 - **What it does not change.** The nominal MPC stays frozen, without a disturbance model (decision Q2). The baseline is a separate controller.
 
+## 2026-12-29 — The record of the test-only flights is kept in git
+
+**Decision.** `results/` stays ignored by git, with two exceptions: the raw record of the test-only faults on the uncorrected MPC. These flights were made once and may not be repeated before the final evaluation, so this is their only record.
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `results/phase4a2/heldout_fly.json` | 9574 | `ddf2dfdd740449af9d2f43350bc5d5c4fd4d18305aaaf06af370a9dfda230133` |
+| `results/phase4a2/heldout_paths.npz` | 387451 | `f85380ff4bd17a51f278254a79579785ca99f6b2bf474c955e809ac3bcfc779a` |
+
+**Rule.** The two files are never regenerated or edited. A copy with another hash is not the record.
+
+---
+
 ## 2026-11-12 — Critical open problem before entry 05 and beyond: F-2
 
 **The reference correction for a dynamic (zero-DC) mismatch is undefined.** The proposal maps the predicted mismatch to "the reference offset that cancels it at steady state". Motor-lag error and delay do not move the equilibrium (entry 04), so they have no steady-state effect, and such a map has nothing to cancel for them. It either does nothing, or, through a noisy prediction, injects a purely state-dependent signal that adds loop gain.
