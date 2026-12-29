@@ -59,7 +59,9 @@ EXPECTED = {"hover": ("rms", 0.0, 5e-4), "figure8": ("rms", 0.065, 5e-4), "circl
             "line": ("rms", 0.0012, 5e-5), "mass10": ("mean z", -53.58, 5e-3), "mass20": ("mean z", -107.16, 5e-3),
             "delay20": ("paired", 0.789, 5e-4),
             "drag4": ("rms", 38.659, 5e-4), "drag16": ("rms", 517.932, 5e-4), "lag2": ("paired", 2.051, 5e-4),
-            "worst": ("paired", 109.804, 5e-4)}
+            "worst": ("paired", 109.804, 5e-4),
+            "mass20_oracle": ("rms", 1.064, 5e-4), "drag4_oracle": ("rms", 1.975, 5e-4),                        # phase4b_results.md
+            "lag2_oracle": ("rms", 0.281, 5e-4), "ceiling_oracle": ("rms", 73.863, 5e-4)}
 GREEN, BALL, ORANGE = (0.1, 0.8, 0.2, 1.0), (0.1, 1.0, 0.2, 0.6), (1.0, 0.5, 0.0, 1.0)
 KEY_SPACE, KEY_RIGHT = 32, 262                                       # GLFW key codes
 LOST_TILT = np.radians(60)                                           # in a run that ends at the error limit
@@ -271,7 +273,7 @@ def main():
     with mp.Pool(min(4, len(needed))) as pool:
         logs = dict(pool.map(compute, needed, chunksize=1))
     if not all([report(name, logs) for name in names]):
-        raise SystemExit("STOP: the flights do not agree with phase3c_results.md and phase4a_points.md in experiments/")
+        raise SystemExit("STOP: the flights do not agree with phase3c_results.md, phase4a_points.md and phase4b_results.md in experiments/")
     model = scene_model()
     replays = [Replay(name, logs[name], model) for name in names]
     if args.pictures:
