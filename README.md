@@ -159,6 +159,7 @@ These are targets, not established results.
 | 10 | Predictive safety filter [9] | How does a closed-form bound compare with an online optimization? |
 | 11 | Reference governor [17] | How does it compare with classical reference scaling? |
 | 12 | Safe learning control with high-order barrier functions [12] | How does supervising the trust compare with learning the controller under a barrier? |
+| 13 | Online estimate of the fault sizes (mass, drag, centre-of-mass offset) used in the known physics, without a network (planned, not built) | Is a network needed when the physics is known and only a few numbers are not? |
 
 All baselines get an equal tuning budget. Baseline 8 or 9 is **compulsory** in the final comparison, because both can remove steady pushes and twists without learning.
 

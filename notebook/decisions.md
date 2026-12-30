@@ -486,6 +486,12 @@ The simulator error of this flight at $h$ = 1 ms (0.25 mm) is more than half of 
 - **The replay test is flown in three forms.** The same start repeats the flight bit for bit by construction. The discriminating test is whether a 1 mm difference, which grows with the live correction, dies out with the frozen one.
 - **The TEST-ONLY faults are not used.**
 
+## 2026-12-30 — One more baseline: estimate the fault sizes, no network
+
+- **Decision.** The final comparison gets baseline 13: an online estimate of mass, drag and centre-of-mass offset, put into the known physics (the oracle's equations with estimated instead of true values). **It is planned, not built.**
+- **Why.** These faults are a few unknown numbers in equations that we know. A network has to beat a method that only estimates those numbers, or it is not needed for them. Lag and delay are not estimated by this baseline.
+- **It has the same tuning budget as the others.** It also reads the state, so its loop gain must be checked as in entry 10, sections 9 and 10.
+
 ---
 
 ## 2026-11-12 — Critical open problem before entry 05 and beyond: F-2
