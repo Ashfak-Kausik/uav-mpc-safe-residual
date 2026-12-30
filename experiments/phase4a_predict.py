@@ -108,6 +108,7 @@ def predict(job):
     A fifth entry (Phase 4A-2) says whether to start from the 1 mm offset; without it, only the unstable points do.
     A sixth entry (Phase 4A-2) is a phase4a2_model.Effect: offset, weak rotors, inertia, wind. Only with "force".
     A seventh entry (Phase 4B) is a correction as in closed_loop.fly: a constant (4,) or a function of time.
+    Phase 4C: if it has a method `see`, it is shown the state and the thrust estimate of every period first.
     """
     name, f, split, *turned = job
     plan, seconds = plan_of(name, f)
@@ -153,6 +154,8 @@ def predict(job):
         if np.linalg.norm(err[k]) > LOST_ERROR or tilt[k] > LOST_TILT:
             lost, err, tilt = k * DT, err[:k], tilt[:k]
             break
+        if hasattr(correction, "see"):
+            correction.see(k, x[:12], fhat)
         xt = Ad @ (np.r_[x[:12], fhat] - Xc[k]) + Bd @ (flying - Uc[k])
         V = affine_U(xt, window(k))
         uc, tc = Uc[k + 1:k + 1 + N].ravel(), Xc[k + 2:k + 2 + N, 6:8].ravel()

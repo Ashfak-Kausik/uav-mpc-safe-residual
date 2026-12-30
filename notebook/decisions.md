@@ -462,6 +462,30 @@ The simulator error of this flight at $h$ = 1 ms (0.25 mm) is more than half of 
 - **To decide before the hard layer is built** (found in Phase 4B, stage 3): the realizability ratio starts from the problem *without* the correction. In a flight that is already corrected, that problem can hit a limit although the corrected one does not, and the ratio is then always below 1. It gave 8 false alarms in 14. Nothing was changed.
 - **Limitation:** the study has no truly random fault. The 1 Hz gust is a sine wave.
 
+## 2026-12-30 — The realizability ratio will be redesigned before the hard layer
+
+- **Decision.** Nothing is changed now. Before the hard layer is built, at least three versions are compared: (a) the present ratio; (b) one that starts from the *corrected* problem; (c) the share of the requested shift that is really delivered.
+- **They are judged on NEW flights**, not on the 26 of Phase 4B, because those showed us the fault.
+
+## 2026-12-30 — $\bar\gamma$ with the centre-of-mass offset: 20.10 (entry 10, section 8)
+
+- **Corrected value.** $\bar\gamma = 20.10$: the 32 stable combinations, each with an offset of 3 mm in the worst of eight directions. The value 16.58 (2026-12-28, without the offset) is superseded. This closes the to-do of 2026-12-29.
+- **Same worst combination** (drag ×4, lag ×1.5, 20 ms). The offset alone gives at most 1.25.
+
+## 2026-12-30 — Error found: the mass estimator of entry 10 had the wrong sign (entry 10, section 9)
+
+- **What was wrong.** $\delta z = +\kappa\hat d$ lowers the target of a heavy drone. It must be $-\kappa\hat d$.
+- **What changes.** The exact limits: 29.5 / 1.87 for 0.1 s and none / 3.29 for 0.3 s (nominal / worst), instead of 9.0 / 4.83 and 19.0 / 13.6. At the worst combination the structured bound is 1.13 times below the limit, not 2.9 times.
+- **What does not change.** The structured bound itself, its validity, and the decision to split the learned map into a fixed filter and a small network.
+
+## 2026-12-30 — Corrections that read the state: a stand-in, no `src/` change (Phase 4C)
+
+- **Decision.** The stand-in is the oracle plus $g\,S_\delta K$ times the scaled deviation from the plan, one channel at a time, and the averaging mass estimator alone. It lives in `experiments/phase4c_common.py`, as a wrapper around the frozen MPC. `src/` stays as it is; the residual and the supervisor stay closed.
+- **The limits used for the flights are those of the simulator's own 1 ms steps**, because that is the plant that is flown. They differ from the exact plant by up to 18 % (tilt, against, 20 ms).
+- **Harmful** means: control lost, or an error more than 10 % and more than 0.1 mm above the same flight without the part that reads the state.
+- **The replay test is flown in three forms.** The same start repeats the flight bit for bit by construction. The discriminating test is whether a 1 mm difference, which grows with the live correction, dies out with the frozen one.
+- **The TEST-ONLY faults are not used.**
+
 ---
 
 ## 2026-11-12 — Critical open problem before entry 05 and beyond: F-2

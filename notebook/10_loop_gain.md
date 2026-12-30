@@ -4,6 +4,8 @@
 
 > **Corrected 2026-12-28 (full inertia).** The numbers in this entry were computed for a plant with the MPC's *diagonal* inertia. The simulated plant has the *full* matrix (entry 03). The old numbers are kept where they stand; section 7 gives the corrected ones and supersedes them.
 
+> **Corrected 2026-12-30.** Two things. $\bar\gamma$ now covers the centre-of-mass offset (section 8). The mass estimator of section 5 was written with the wrong sign (section 9).
+
 ---
 
 ## Why this entry exists
@@ -269,11 +271,97 @@ Every exact boundary still lies above $1/\gamma$, so the bound is valid. Its loo
 
 ---
 
+## 8. $\bar\gamma$ with the centre-of-mass offset (2026-12-30)
+
+The value 16.58 covered mass, drag, lag and delay. The offset became the fifth training fault later. It enters the loop in three places: the thrust twists the body, the inertia about the centre of mass is smaller, and the tracked point (the geometric centre) moves when the body turns.
+
+| Fault set | Largest certified gain |
+|---|---|
+| offset alone, 0.5 / 1 / 2 / 3 mm along x | 1.072 / 1.092 / 1.168 / 1.253 |
+| offset alone, 1 / 2 mm along the diagonal | 1.085 / 1.146 |
+| 32 combinations, no offset (section 7) | 16.58 |
+| 32 combinations, each with 3 mm along x | 18.55 |
+| **32 combinations, each with 3 mm in the worst of eight directions (the diagonal)** | **$\bar\gamma$ = 20.10** |
+
+**We take $\bar\gamma = 20.10$ from now on; 16.58 is superseded (dated correction, 2026-12-30).** The worst combination is the same as before (drag ×4, lag ×1.5, 20 ms of delay). An offset alone is harmless to the loop. It only makes a loop that is already close to its limit a little worse.
+
+---
+
+## 9. Correction (2026-12-30): the direction of the mass estimator
+
+Section 5 wrote $\delta z = +\kappa\,\hat d$. For a drone that is too heavy the rotors push more than the model expects, so $\hat d < 0$, and this formula **lowers** the target of a drone that already hangs too low. The right formula is $\delta z = -\kappa\,\hat d$.
+
+| Mass +20 %, steady height | |
+|---|---|
+| no correction | 105 mm too low |
+| sign of section 5 | 231 mm too low |
+| **right sign, full trust** | **21 mm too high** |
+
+The 21 mm are no accident: at the new hover the thrust is that of the heavy drone, so the estimator finds 1.2 times the bias that $\kappa$ was made for. Its right size is a trust of 0.83.
+
+| Exact limit of the trust, nominal / worst | Sign of section 5 | **Right sign** | Structured bound (any sign) |
+|---|---|---|---|
+| 0.1 s | 9.0 / 4.83 | **29.5 / 1.87** | 8.0 / 1.65 |
+| 0.3 s | 19.0 / 13.6 | **none below 50 / 3.29** | 17.0 / 2.62 |
+
+**What stays true.** The structured bound does not look at the sign, so it is unchanged, still below the exact limit, and still allows full trust. **What was wrong.** At the worst combination the true limit is 1.87, not 4.83. The bound is not 2.9 times too careful there but only 1.13 times. The 1 s window was not recomputed.
+
+---
+
+## 10. A correction that reads the state (Phase 4C)
+
+**In plain words.** The oracle is a list of target shifts written before the flight. It never looks at the drone, so it cannot make the drone unstable. A learned correction looks at the drone. When the drone is pushed off its path, the correction changes, the target moves, the controller follows, and the drone moves again. That is a second feedback loop around the first one. It is like steering a car while a passenger also corrects the wheel, a moment later. Each may be right on their own, and together they can swing the car off the road.
+
+**The stand-in.** We do not have a network yet, so we use the simplest map that reads the state, with one knob:
+
+$$\Delta\mathbf r = \text{oracle} + g\,S_\delta\,K\,\frac{\text{state} - \text{planned state}}{\text{acceptable deviation}} .$$
+
+$K$ picks one channel: position, velocity, tilt or body rate. **On the plan the second part is zero, so the correction has exactly the right size.** All harm it does comes from reading the state. $g = 1$ moves the target by 0.1 m for one acceptable deviation (0.1 m, 0.5 m/s, 0.35 rad, 2 rad/s). $g$ is the Lipschitz constant of this map. *With* means that the target moves in the direction of the deviation, *against* the opposite. A roll or pitch is counted on the axis it pushes the drone along.
+
+**The gain at which the linear loop becomes unstable** (exact plant; the bound of section 5 below it):
+
+| Channel | | no fault | delay 10 ms | delay 20 ms | lag ×0.5 | lag ×2 | mass ×1.2 | offset 1 mm |
+|---|---|---|---|---|---|---|---|---|
+| position | with | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| | against | 3.01 | 3.10 | 3.20 | 2.89 | 2.51 | 3.01 | 3.01 |
+| | *bound* | *0.90* | *0.90* | *0.90* | *0.90* | *0.90* | *0.90* | *0.90* |
+| velocity | with | 1.66 | 1.61 | 1.56 | 1.82 | 1.36 | 1.67 | 1.66 |
+| | against | 6.90 | 6.18 | 5.25 | 12.1 | 2.03 | 6.90 | 6.89 |
+| | *bound* | *1.44* | *1.37* | *1.27* | *1.51* | *1.03* | *1.46* | *1.41* |
+| tilt | with | 1.95 | 1.96 | 1.97 | 1.99 | 1.81 | 1.95 | 1.95 |
+| | against | 8.13 | 3.26 | **0.60** | 8.72 | 3.07 | 8.13 | 8.13 |
+| | *bound* | *1.75* | *1.76* | *0.54* | *1.79* | *0.91* | *1.75* | *1.75* |
+| body rate | with | 1.09 | 0.90 | **0.63** | 1.52 | **0.42** | 1.09 | 1.09 |
+| | against | 3.24 | 1.39 | **0.33** | 1.15 | 6.92 | 3.24 | 3.24 |
+| | *bound* | *0.98* | *0.55* | *0.11* | *0.73* | *0.37* | *0.98* | *0.97* |
+
+**The injected delay at which the loop becomes unstable** (ms; 23.02 without a correction):
+
+| Channel | | $g$ = 0 | 0.25 | 0.5 | 1 | 1.5 | 2 |
+|---|---|---|---|---|---|---|---|
+| position | with / against | 23.0 | 23.0 / 23.1 | 22.9 / 23.2 | 0 / 23.3 | 0 / 23.4 | 0 / 23.5 |
+| velocity | with / against | 23.0 | 22.9 / 23.1 | 22.8 / 23.2 | 22.6 / 23.4 | 22.4 / 23.6 | 0 / 23.8 |
+| tilt | with / against | 23.0 | 24.4 / 21.7 | 25.8 / 20.5 | 28.8 / 18.2 | 31.9 / 16.1 | 0 / 14.1 |
+| body rate | with / against | 23.0 | 24.0 / 20.8 | 22.4 / 18.3 | 4.8 / 13.3 | 0 / 9.2 | 0 / 5.8 |
+
+**What this says.**
+- **Slow channels do not care about delay.** Reading position or velocity leaves the delay limit where it was. Reading position *with* the deviation has its own limit, exactly 1: the target runs away as fast as the drone follows, and both drift off. That is no oscillation, and no delay is needed for it.
+- **Fast channels use up the delay margin.** Tilt and body rate are what the controller itself needs to stay stable. A correction that reads them competes with it at the same speed. With 20 ms of delay the limits fall by 13 times (tilt, against) and 10 times (body rate, against).
+- **The motor lag can turn the sign around.** With a slow motor, reading the body rate *with* the deviation is dangerous (0.42) and *against* it harmless (6.9). With a fast motor it is the other way round. A network does not know which it has.
+- **Mass and offset change nothing** in the loop. They are pushes, not delays.
+- **The structured bound is never above the limit.** Against the worse of the two signs it is 1.1 to 3.0 times too careful, and 18.6 times for one sign it cannot see (body rate, against, lag ×2).
+
+**How the flights test the cause.** The harmful correction is recorded and flown again as a fixed list. One trap: with the same start the simulator repeats the flight bit for bit, whatever the cause of the harm was, so that test alone proves nothing. The question is what happens to a *small difference*. With the live correction a difference of 1 mm grows. With the frozen list the loop is again that of the plain controller, and the difference must die out. The predictions are in [`phase4c_predictions.md`](../experiments/phase4c_predictions.md).
+
+*Every number of sections 8 to 10 is computed in [checks/check_10b_state_feedback.py](checks/check_10b_state_feedback.py), with [checks/state10.py](checks/state10.py), or by its functions.*
+
+---
+
 ## What this entry commits us to, and what is open
 
 **Committed.**
 - **Loop and norm.** $G_\theta$ maps the scaled correction to the scaled read signal (12 rigid states including tilt, plus the command in flight). Its norm is the certified H∞ norm by Hamiltonian bisection [59], cross-checked by a sweep. A window of $L+1$ samples costs exactly $\sqrt{L+1}$.
-- **Gain over Θ.** Nominal 1.000; mass and drag at most 1.10; lag and delay up to 4.90 and 6.28 singly. The supremum over the 32-point combination grid is $\bar\gamma = 13.41$ (drag ×4, lag ×1.5, delay 20 ms). **Corrected 2026-12-28 (section 7): 1.069 without mismatch, at most 1.10 under mass and drag, 6.54 and 9.43 singly, and $\bar\gamma = 16.58$ at the same combination.**
+- **Gain over Θ.** Nominal 1.000; mass and drag at most 1.10; lag and delay up to 4.90 and 6.28 singly. The supremum over the 32-point combination grid is $\bar\gamma = 13.41$ (drag ×4, lag ×1.5, delay 20 ms). **Corrected 2026-12-28 (section 7): 1.069 without mismatch, at most 1.10 under mass and drag, 6.54 and 9.43 singly, and $\bar\gamma = 16.58$ at the same combination. Corrected 2026-12-30 (section 8): 20.10 with the centre-of-mass offset.**
 - **Small-gain validity.** For linear corrections it is always valid, and only 1.00–2.9× conservative in the worst direction (tight at the nominal set point; **corrected: 1.07–2.9×**, section 7).
 - **Network constant.** Product of spectral norms with spectral normalisation; the ensemble mean and the saturation do not increase it.
 - **The generic bound is nearly vacuous** for a realistic estimator ($\alpha \le 0.25$ against a true boundary of 4.8 or more). The **structured bound** $\alpha L_N \sup_\theta\|E G_\theta\|_\infty < 1$ is valid and allows full trust everywhere tested. The learned map is therefore a fixed LTI feature filter followed by a low-dimensional, spectrally normalised network.
