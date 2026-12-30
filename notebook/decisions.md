@@ -440,6 +440,28 @@ The simulator error of this flight at $h$ = 1 ms (0.25 mm) is more than half of 
 
 **Rule.** The two files are never regenerated or edited. A copy with another hash is not the record.
 
+## 2026-12-29 — `src/` opened for the oracle only (Phase 4B)
+
+- **Decision.** The oracle correction of entry 08 may now be written in `src/` ([src/oracle.py](../src/oracle.py)). **The residual and the supervisor stay closed.** The MPC is frozen, and the correction enters only through its existing entrance, the `correction` argument, which shifts the position entries of the reference window.
+- **What it is for.** Research question 1, first half: if the correction were perfect, how much of each fault could be removed by moving the target only?
+- **The TEST-ONLY faults are not used anywhere in Phase 4B.** The oracle refuses any fault that is not a training fault.
+- **Three corrections**, all planned before the flight they are used in, none reading the measured state:
+  - *constant*: the best single position shift for the whole flight, fitted over the scored part of the flight. This is what a method that only removes a steady offset could reach.
+  - *oracle*: the definition of entry 08 with $\lambda = 0.01$, from the linear loop with the true fault.
+  - *iterated oracle*: the oracle, then **4 repeats, fixed in advance**. Each repeat flies the correction in MuJoCo and adds the oracle correction for the error that is left. It is our best estimate, not a proven optimum.
+- **The constant gets the same 4 repeats**, so that "the oracle beats the constant" never means "it was given more help".
+- **A repeat that does not lower the interior RMS is discarded.** The next one starts from the best correction so far with half the step. The best of the 5 flights is reported, so the iterated oracle can never be worse than the oracle. If a flight is lost, the next repeat tries half the correction.
+- **The linear loop carries the frozen controller's exact feedforward.** Entry 08 wrote the oracle before that feedforward existed. Without it, the oracle would also "correct" an inertia error that the controller already removes. With the feedforward switched off, the oracle is that of the notebook to $10^{-12}$ (tested).
+- **Alternative rejected for the iteration.** Repeating the whole regularised fit around the flown path keeps the 1 % that $\lambda$ leaves of every steady offset, however often it is repeated. Correcting the error that is left removes it.
+- **The motor lag in rotor-speed form is left out.** It costs the same as the thrust form (F6). Lag ×0.15 is left out as decided on 2026-12-29.
+
+## 2026-12-29 — Settled for Phase 4B: offset inertia, $\bar\gamma$, random faults
+
+- **The inertia about the geometric centre stays as it is** in the centre-of-mass fault (entry 07, section 11).
+- **To do before the hard layer is built:** recompute $\bar\gamma$ (16.58) with the centre-of-mass offset in the fault set. Its present value covers mass, drag, lag and delay only.
+- **To decide before the hard layer is built** (found in Phase 4B, stage 3): the realizability ratio starts from the problem *without* the correction. In a flight that is already corrected, that problem can hit a limit although the corrected one does not, and the ratio is then always below 1. It gave 8 false alarms in 14. Nothing was changed.
+- **Limitation:** the study has no truly random fault. The 1 Hz gust is a sine wave.
+
 ---
 
 ## 2026-11-12 — Critical open problem before entry 05 and beyond: F-2

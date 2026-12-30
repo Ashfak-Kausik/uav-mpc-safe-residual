@@ -3,6 +3,7 @@ configs/phase3_nominal.toml; the window then only replays the logged states, at 
 
   python experiments/view_flight.py                      all flights
   python experiments/view_flight.py delay20 delay30      only these
+  python experiments/view_flight.py mass20 mass20_oracle the same fault without and with the oracle correction
   python experiments/view_flight.py --slow 4             four times slower
   python experiments/view_flight.py --pictures DIR       no window: one picture per flight into DIR
 
@@ -25,6 +26,7 @@ from phase3_common import CONFIG, design_from, flight_from, start_offset, start_
 from src.closed_loop import score
 from src.faults import Fault, fly_fault
 from src.nominal_mpc import NominalMPC
+from src.oracle import Oracle, Shift
 from src.plant import POS, QUAT
 from src.sim_mujoco import MODEL_XML, build_model
 
@@ -45,6 +47,11 @@ FLIGHTS = {
     "lag2": ("figure8", "motor lag x2", Fault(lag=2.0), False, STOP),
     "lag015": ("hover", "motor lag x0.15: unstable, held by the limits", Fault(lag=0.15), True, 1.0),
     "worst": ("figure8", "+20 % mass, drag x4, lag x1.5, 20 ms delay", Fault(1.2, 4, 1.5, 0.020), False, STOP),
+    # Phase 4B: with the oracle correction (src/oracle.py). The green line stays the plan, not the shifted target
+    "mass20_oracle": ("figure8", "+20 % mass, ORACLE", Fault(mass=1.2), False, STOP),
+    "drag4_oracle": ("figure8", "drag x4, ORACLE", Fault(drag=4), False, STOP),
+    "lag2_oracle": ("tilted_circle", "motor lag x2, ORACLE", Fault(lag=2.0), False, STOP),
+    "ceiling_oracle": ("tilted_circle", "+20 % mass, ORACLE, thrust ceiling active", Fault(mass=1.2), False, STOP),
 }
 # Interior values in mm: (what, value, half a unit of its last digit). First three rows: experiments/phase3c_results.md,
 # exact_full. Last row: experiments/phase4a_points.md
@@ -52,7 +59,9 @@ EXPECTED = {"hover": ("rms", 0.0, 5e-4), "figure8": ("rms", 0.065, 5e-4), "circl
             "line": ("rms", 0.0012, 5e-5), "mass10": ("mean z", -53.58, 5e-3), "mass20": ("mean z", -107.16, 5e-3),
             "delay20": ("paired", 0.789, 5e-4),
             "drag4": ("rms", 38.659, 5e-4), "drag16": ("rms", 517.932, 5e-4), "lag2": ("paired", 2.051, 5e-4),
-            "worst": ("paired", 109.804, 5e-4)}
+            "worst": ("paired", 109.804, 5e-4),
+            "mass20_oracle": ("rms", 1.064, 5e-4), "drag4_oracle": ("rms", 1.975, 5e-4),                        # phase4b_results.md
+            "lag2_oracle": ("rms", 0.281, 5e-4), "ceiling_oracle": ("rms", 73.863, 5e-4)}
 GREEN, BALL, ORANGE = (0.1, 0.8, 0.2, 1.0), (0.1, 1.0, 0.2, 0.6), (1.0, 0.5, 0.0, 1.0)
 KEY_SPACE, KEY_RIGHT = 32, 262                                       # GLFW key codes
 LOST_TILT = np.radians(60)                                           # in a run that ends at the error limit
@@ -66,7 +75,11 @@ def compute(name):
     if offset:
         duration = 12.0                                              # as the delay runs of phase3_common
     x0 = start_state(plan, start_offset() if offset else (0, 0, 0))
-    return name, fly_fault(NominalMPC(design_from(CONFIG)), plan, duration, fault, x0, h=CONFIG["sim"]["h"], stop_position_error=stop)
+    correction = None
+    if name.endswith("_oracle"):
+        oracle = Oracle(fault, round(duration / CONFIG["mpc"]["dt"]))
+        correction = Shift(oracle.correction(oracle.loop.fly(plan, oracle.n)))
+    return name, fly_fault(NominalMPC(design_from(CONFIG)), plan, duration, fault, x0, h=CONFIG["sim"]["h"], correction=correction, stop_position_error=stop)
 
 
 def report(name, logs):
@@ -260,7 +273,7 @@ def main():
     with mp.Pool(min(4, len(needed))) as pool:
         logs = dict(pool.map(compute, needed, chunksize=1))
     if not all([report(name, logs) for name in names]):
-        raise SystemExit("STOP: the flights do not agree with phase3c_results.md and phase4a_points.md in experiments/")
+        raise SystemExit("STOP: the flights do not agree with phase3c_results.md, phase4a_points.md and phase4b_results.md in experiments/")
     model = scene_model()
     replays = [Replay(name, logs[name], model) for name in names]
     if args.pictures:
